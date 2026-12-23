@@ -1,6 +1,6 @@
 module github.com/kenissonmelo/keninduty
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/grafana/authlib v0.0.0-20261219071304-dc464b17feec
