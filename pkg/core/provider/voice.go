@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -33,7 +34,7 @@ type Google struct {
 // Synthesize returns MP3 audio.
 func (g *Google) Synthesize(ctx context.Context, lang, text string) ([]byte, error) {
 	voice := map[string]any{"languageCode": lang}
-	if g.Voice != "" {
+	if strings.HasPrefix(g.Voice, lang+"-") {
 		voice["name"] = g.Voice
 	}
 	body, err := json.Marshal(map[string]any{"input": map[string]string{"text": text}, "voice": voice, "audioConfig": map[string]string{"audioEncoding": "MP3"}})

@@ -1,144 +1,172 @@
-# Grafana app plugin template
+# KeninDuty
 
-This template is a starting point for building an app plugin for Grafana.
+Plugin de app para o Grafana que **liga para quem está de plantão** quando um alerta dispara, fala o alerta no idioma da pessoa e escala para a próxima até alguém atender.
 
-## What are Grafana app plugins?
+![logo](src/img/logo.svg)
 
-App plugins can let you create a custom out-of-the-box monitoring experience by custom pages, nested data sources and panel plugins.
+## O que ele faz
 
-## Get started
+- Ligações pela **sua** conta Twilio, em português, inglês ou espanhol.
+- Vários times, cada um com membros, ordem de escalonamento, rodízio, número de ligações e intervalo.
+- Sobreaviso, ausências e períodos sem cobertura, com visão por hora, semana e mês.
+- Regras por alerta: ligar para o time do label, para outro time, ou não ligar.
+- Histórico, linha do tempo, painel de acionamentos e auditoria, com exportação CSV.
+- Importação e exportação de pessoas, times e escala em CSV (Excel).
+- Vozes do Google Cloud ou ElevenLabs (opcional) e "tecle 1 para confirmar" (opcional).
+- Webhooks externos em JSON, além do Grafana Alerting.
 
-### Backend
+## Requisitos
 
-1. Update [Grafana plugin SDK for Go](https://grafana.com/developers/plugin-tools/key-concepts/backend-plugins/grafana-plugin-sdk-for-go) dependency to the latest minor version:
+| Item | Para quê |
+|---|---|
+| Grafana 11.6 ou mais novo (testado em 11.6.0, 12.0.0, 13.1 e 13.4.1) | rodar o plugin |
+| Acesso para instalar plugin e reiniciar o Grafana | instalação |
+| Conta Twilio com um número de voz | ligações |
+| Node 24, Go (versão do `go.mod`) e [Mage](https://magefile.org) | compilar |
+| Conta de serviço do Google ou chave do ElevenLabs, e um bucket | só para vozes externas |
 
-   ```bash
-   go get -u github.com/grafana/grafana-plugin-sdk-go
-   go mod tidy
-   ```
+Na Twilio, habilite o país de destino em **Voice → Settings → Geo permissions**. Conta de teste (trial) só liga para números verificados.
 
-2. Build plugin backend binaries for Linux, Windows and Darwin:
+## Instalação
 
-   ```bash
-   mage -v
-   ```
+```bash
+git clone <URL deste repositório> keninduty && cd keninduty
+npm install
+npm run build
+mage buildAll
+```
 
-3. List all available Mage targets for additional commands:
+Copie a pasta `dist/` para a pasta de plugins do Grafana com o nome `kenissonmelo-keninduty-app`.
 
-   ```bash
-   mage -l
-   ```
+O plugin ainda **não é assinado**. Libere-o e **reinicie o Grafana**:
 
-### Frontend
+```ini
+# grafana.ini
+[plugins]
+allow_loading_unsigned_plugins = kenissonmelo-keninduty-app
+```
 
-1. Install dependencies
+ou a variável `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=kenissonmelo-keninduty-app`. No Helm, coloque em `grafana.ini.plugins` e mantenha no repositório de GitOps, senão o próximo `helm upgrade` remove.
 
-   ```bash
-   npm install
-   ```
+A pasta de plugins e a pasta de dados precisam ficar em volume persistente.
 
-2. Build plugin in development mode and run in watch mode
+**Atualização:** substitua a pasta e reinicie o Grafana. Sem reiniciar, ele responde 404 para arquivos que não existiam quando subiu.
 
-   ```bash
-   npm run dev
-   ```
+### Ambiente local para desenvolvimento
 
-3. Build plugin in production mode
+```bash
+npm run build && mage buildAll && docker compose up
+```
 
-   ```bash
-   npm run build
-   ```
+## Configuração
 
-4. Run the tests (using Jest)
+Em **Administration → Plugins → KeninDuty → Configuration** (somente Admin):
 
-   ```bash
-   # Runs the tests and watches for changes, requires git init first
-   npm run test
+1. **Twilio:** Account SID, Auth Token e número de origem.
+2. **Allowed phone prefixes:** por exemplo `+55`. Vazio libera qualquer país.
+3. **Daily call limit:** teto de ligações por dia (padrão 50).
+4. **Dry run:** vem **ligado**. Nada é chamado enquanto estiver assim.
+5. **Save and enable.**
 
-   # Exits after running all the tests
-   npm run test:ci
-   ```
+## Primeiros passos
 
-5. Spin up a Grafana instance and run the plugin inside it (using Docker)
+1. **Teams & people:** cadastre pessoas (`+5511999999999`) e times. A ordem dos membros é a ordem de escalonamento.
+2. **On call:** se quiser, cadastre sobreaviso, ausências e períodos sem cobertura.
+3. **KeninDuty → Alerts and routing:** escolha o padrão. Para começar, use **Do not call** e marque só os alertas que devem ligar.
+4. **Sources → Create contact point:** cria uma service account com papel Editor, um token e o contact point `KeninDuty`.
+5. **Notification policy:** adicione uma rota para `KeninDuty` com **continue matching** ligado, para não perder os avisos que já existem. Se a sua política é provisionada por arquivo, a rota precisa entrar no arquivo.
+6. Teste em dry run e só então desligue.
 
-   ```bash
-   npm run server
-   ```
+O alerta vai para o time cujo nome é igual ao label `team`, ou para o time escolhido na regra.
 
-6. Run the E2E tests (using Playwright)
+## Testando o escalonamento
 
-   ```bash
-   # Spins up a Grafana instance first that we tests against
-   npm run server
+O dry run **não escala**: ele registra a primeira ligação como entregue. O teste precisa ser com ligação real.
 
-   # If you wish to start a certain Grafana version. If not specified will use latest by default
-   GRAFANA_VERSION=11.3.0 npm run server
+1. Crie um time com duas pessoas e marque um alerta de teste para ele.
+2. Em **Configuration**, desligue o dry run.
+3. Dispare o alerta. **Não atenda** (recuse) a primeira ligação.
+4. Depois do intervalo, a segunda pessoa deve receber. Acompanhe em **Call-outs**.
+5. Ligue o dry run de novo, se ainda não for para produção.
 
-   # Starts the tests
-   npm run e2e
-   ```
+A caixa postal pode contar como atendida quando a Twilio não consegue identificá-la. Para exigir confirmação humana, use o "tecle 1".
 
-7. Run the linter
+## Vozes
 
-   ```bash
-   npm run lint
+Sem configurar nada, a Twilio fala com as vozes do Google (`Neural2`) e não há bucket.
 
-   # or
+Para vozes mais naturais, em **Configuration** escolha o provedor:
 
-   npm run lint:fix
-   ```
+### Google Cloud
 
-# Distributing your plugin
+1. Ative a API **Cloud Text-to-Speech** no projeto.
+2. Crie uma conta de serviço com `roles/storage.objectUser` no bucket e baixe o JSON da chave.
+3. Preencha **Google service account** (cole o JSON inteiro), **Audio bucket name** e, se quiser, **Google voice name**, por exemplo `pt-BR-Chirp3-HD-Kore`.
+4. Deixe **Audio bucket endpoint** vazio.
 
-When distributing a Grafana plugin either within the community or privately the plugin must be signed so the Grafana application can verify its authenticity. This can be done with the `@grafana/sign-plugin` package.
+O nome da voz só vale para o idioma dela; os outros usam a voz padrão do Google. Também é possível usar uma chave de API com um bucket compatível com S3.
 
-_Note: It's not necessary to sign a plugin during development. The docker development environment that is scaffolded with `@grafana/create-plugin` caters for running the plugin without a signature._
+Crie no bucket uma regra que apague os áudios:
 
-## Initial steps
+```bash
+cat > regra.json <<'JSON'
+{"rule":[{"action":{"type":"Delete"},"condition":{"age":1,"matchesPrefix":["keninduty/"]}}]}
+JSON
+gcloud storage buckets update gs://SEU-BUCKET --lifecycle-file=regra.json
+```
 
-Before signing a plugin please read the Grafana [plugin publishing and signing criteria](https://grafana.com/legal/plugins/#plugin-publishing-and-signing-criteria) documentation carefully.
+Esse comando substitui as regras de ciclo de vida já existentes no bucket.
 
-`@grafana/create-plugin` has added the necessary commands and workflows to make signing and distributing a plugin via the grafana plugins catalog as straightforward as possible.
+### ElevenLabs
 
-Before signing a plugin for the first time please consult the Grafana [plugin signature levels](https://grafana.com/legal/plugins/#what-are-the-different-classifications-of-plugins) documentation to understand the differences between the types of signature level.
+Preencha a chave, o ID da voz e um bucket compatível com S3.
 
-1. Create a [Grafana Cloud account](https://grafana.com/signup).
-2. Make sure that the first part of the plugin ID matches the slug of your Grafana Cloud account.
-   - _You can find the plugin ID in the `plugin.json` file inside your plugin directory. For example, if your account slug is `acmecorp`, you need to prefix the plugin ID with `acmecorp-`._
-3. Create a Grafana Cloud API key with the `PluginPublisher` role.
-4. Keep a record of this API key as it will be required for signing a plugin
+Se a voz externa falhar, a Twilio fala o alerta mesmo assim.
 
-## Signing a plugin
+## Tecle 1 para confirmar
 
-### Using Github actions release workflow
+Publique `twilio-function/ack.protected.js` como Twilio Function, defina `SYNC_SERVICE_SID` com um serviço do Twilio Sync, e informe a URL da função e o SID na configuração.
 
-If the plugin is using the github actions supplied with `@grafana/create-plugin` signing a plugin is included out of the box. The [release workflow](./.github/workflows/release.yml) can prepare everything to make submitting your plugin to Grafana as easy as possible. Before being able to sign the plugin however a secret needs adding to the Github repository.
+## Permissões
 
-1. Please navigate to "settings > secrets > actions" within your repo to create secrets.
-2. Click "New repository secret"
-3. Name the secret "GRAFANA_API_KEY"
-4. Paste your Grafana Cloud API key in the Secret field
-5. Click "Add secret"
+| Ação | Papel |
+|---|---|
+| Ver incidentes e plantão | Viewer |
+| Confirmar, editar times e escala, ligação de teste, receber alertas | Editor |
+| Auditoria e configuração | Admin |
 
-#### Push a version tag
+Visitante anônimo não vê nada do plugin.
 
-To trigger the workflow we need to push a version tag to github. This can be achieved with the following steps:
+## Segurança
 
-1. Run `npm version <major|minor|patch>`
-2. Run `git push origin main --follow-tags`
+- **Este repositório não contém credenciais.** Cada instalação informa as suas na tela de configuração.
+- As chaves são guardadas criptografadas pelo Grafana e nunca voltam para o navegador.
+- Telefones aparecem mascarados na tela e nos logs. **Export** traz os números completos e exige permissão de edição: não coloque esse arquivo no Git.
+- Sem telemetria.
+- Nunca faça commit de `.env`, chaves JSON ou planilhas com telefones.
 
-## Learn more
+## Dados
 
-Below you can find source code for existing app plugins and other related documentation.
+SQLite na pasta de dados do Grafana (ou em `KENINDUTY_DATA_DIR`). Para várias réplicas do Grafana, informe uma conexão PostgreSQL.
 
-- [Basic app plugin example](https://github.com/grafana/grafana-plugin-examples/tree/master/examples/app-basic#readme)
-- [`plugin.json` documentation](https://grafana.com/developers/plugin-tools/reference/plugin-json)
-- [Sign a plugin](https://grafana.com/developers/plugin-tools/publish-a-plugin/sign-a-plugin)
+## Problemas comuns
 
-## Roadmap
+| Sintoma | Causa e solução |
+|---|---|
+| `Invalid plugin signature` | Esperado sem assinatura. Libere o plugin na configuração. |
+| `ChunkLoadError` após atualizar | Reinicie o Grafana e limpe o cache do navegador. |
+| Menu não aparece | O plugin precisa estar ativado. Fica em **More apps → KeninDuty**. |
+| `No route` no incidente | Falta o label `team`, o time não tem membros ou o período está sem cobertura. |
+| `phone prefix not allowed` | Ajuste **Allowed phone prefixes**. |
+| Nenhum alerta chega | Confira a rota na notification policy. |
 
-- External on-call API, with the local schedule as fallback. **Not implemented yet.** Contract (in Portuguese): [docs/api-de-plantao.md](docs/api-de-plantao.md).
+## Limitações
 
-## Schedules
+- Depois de reiniciar o Grafana, ligações pendentes só voltam quando o plugin recebe uma requisição. Aponte um monitor para `/api/plugins/kenissonmelo-keninduty-app/health`.
+- Desative o plugin pela aba **Configuration**; antes, ligue o dry run.
+- Alertas do Prometheus Alertmanager, PostgreSQL com várias réplicas, ElevenLabs e "tecle 1" ainda não foram testados em produção.
+- A integração com uma API externa de plantão **não está implementada**; veja o [contrato proposto](docs/api-de-plantao.md).
 
-Each team has its own members, escalation order, rotation and retry settings. In **On call** you can also schedule stand-by periods, absences and periods without coverage, see every team for the week or one team on a calendar, and import or export people and schedules as CSV (Excel).
+## Desenvolvimento
+
+Veja [CONTRIBUTING.md](CONTRIBUTING.md). Licença [Apache-2.0](LICENSE).

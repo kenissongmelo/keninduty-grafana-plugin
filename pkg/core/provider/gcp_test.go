@@ -83,3 +83,22 @@ func TestBadServiceAccountIsRefusedWithoutEchoingIt(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGoogleVoiceOnlyAppliesToItsLanguage(t *testing.T) {
+	var sent []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		sent = append(sent, string(body))
+		_, _ = w.Write([]byte(`{"audioContent":"bXAz"}`))
+	}))
+	defer srv.Close()
+	g := &Google{APIKey: "k", Voice: "pt-BR-Chirp3-HD-Kore", BaseURL: srv.URL}
+	for _, lang := range []string{"pt-BR", "en-US"} {
+		if _, err := g.Synthesize(context.Background(), lang, "x"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !strings.Contains(sent[0], "Chirp3") || strings.Contains(sent[1], "Chirp3") {
+		t.Fatal(sent)
+	}
+}

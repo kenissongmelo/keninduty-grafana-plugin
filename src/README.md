@@ -6,6 +6,8 @@ Phone calls for your Grafana alerts. KeninDuty speaks the alert to whoever is on
 
 - Calls through your own Twilio account, in English, Portuguese or Spanish.
 - Teams matched by the `team` alert label, with rotation and escalation order.
+- Stand-by periods, absences and uncovered periods, with hour, week and month views and CSV import/export.
+- A rule per alert: call the team, call another team, or do not call.
 - Panel with incidents, timeline, who is on call, received payloads and audit log.
 - External JSON webhooks next to Grafana Alerting.
 - Optional Google Cloud or ElevenLabs voices, and "press 1 to acknowledge".
@@ -43,7 +45,7 @@ External senders need a service account token with the Editor role. Grafana Ente
 
 ## Voices
 
-Twilio speaks by default and needs nothing else. Google Cloud and ElevenLabs need their API key and an S3 compatible bucket that Twilio can download from through a short lived signed URL. Add a lifecycle rule that expires `keninduty/` objects. If synthesis fails, Twilio speaks.
+Twilio speaks by default and needs nothing else. Google Cloud accepts a service account key (which also hosts the audio in a Cloud Storage bucket) or an API key with an S3 compatible bucket. ElevenLabs needs its API key and an S3 compatible bucket. Add a lifecycle rule that expires `keninduty/` objects. If synthesis fails, Twilio speaks.
 
 ## Press 1 to acknowledge
 
