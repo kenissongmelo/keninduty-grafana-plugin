@@ -78,3 +78,15 @@ export function saveDraft(shifts: Shift[], d: Draft, id = newId): Shift[] {
     })),
   ];
 }
+
+type Roster = { people: Array<{ id: string; name: string }>; teams: Array<{ name: string; members: string[] }> };
+
+const belongs = (config: Roster, team: string, id: string) =>
+  !team || !!config.teams.find((t) => t.name === team)?.members.includes(id);
+
+/** Who can be chosen for a period: the team's members, plus whoever is already chosen. */
+export const pickable = (config: Roster, team: string, picked: string[]) =>
+  config.people.filter((p) => picked.includes(p.id) || belongs(config, team, p.id));
+
+export const membersOnly = (config: Roster, team: string, picked: string[]) =>
+  picked.filter((id) => belongs(config, team, id));
