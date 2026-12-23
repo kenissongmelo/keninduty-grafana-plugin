@@ -98,13 +98,19 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 	for _, team := range teams {
 		in := Incident{ID: newID(), OrgID: org, Team: team, Alerts: byTeam[team], State: StatePending, CreatedAt: now, NextAt: now}
 		in.log(now, "received")
+		reason := "no team with members matches this alert"
 		if t, ok := cfg.Team(team); ok {
-			for i := range t.Members {
-				in.Chain = append(in.Chain, t.OnCall(now, i))
+			var source string
+			in.Chain, source = cfg.Chain(t, now)
+			switch source {
+			case Uncovered:
+				reason = "no on-call coverage is scheduled for this period"
+			case FromSchedule:
+				in.log(now, "using the on-call schedule")
 			}
 		}
 		if len(in.Chain) == 0 {
-			in.State, in.Reason = StateNoRoute, "no team with members matches this alert"
+			in.State, in.Reason = StateNoRoute, reason
 			in.log(now, in.Reason)
 		}
 		keys := make([]string, len(in.Alerts))

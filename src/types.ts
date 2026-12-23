@@ -18,7 +18,23 @@ export interface Config {
   version: number;
   people: Person[] | null;
   teams: Team[] | null;
+  shifts?: Shift[] | null;
 }
+
+/** A configuration with every list present. */
+export interface FullConfig {
+  version: number;
+  people: Person[];
+  teams: Team[];
+  shifts: Shift[];
+}
+
+export const full = (c: Config): FullConfig => ({
+  version: c.version,
+  people: c.people ?? [],
+  teams: c.teams ?? [],
+  shifts: c.shifts ?? [],
+});
 
 export interface Incident {
   id: string;
@@ -50,4 +66,22 @@ export interface History {
   teams: string[];
   sources: string[];
   severities: string[];
+}
+
+export type ShiftKind = 'oncall' | 'absence' | 'nocoverage';
+
+export interface Shift {
+  id: string;
+  kind: ShiftKind;
+  team: string;
+  personId: string;
+  order: number;
+  start: string;
+  end: string;
+  note?: string;
+}
+
+export interface ScheduleDay {
+  day: string;
+  segments: Array<{ from: string; to: string; chain: string[]; source: 'rotation' | 'schedule' | 'uncovered' }>;
 }

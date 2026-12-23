@@ -61,6 +61,7 @@ func (a *App) routes() *http.ServeMux {
 	handle("PUT /config", ActionContacts, a.putConfig)
 	handle("GET /export", ActionContacts, a.export)
 	handle("GET /oncall", ActionRead, a.onCall)
+	handle("GET /schedule", ActionRead, a.schedule)
 	handle("GET /status", ActionRead, a.status)
 	handle("POST /test-call", ActionWrite, a.testCall)
 	handle("GET /payloads", ActionContacts, a.recentPayloads)
@@ -232,7 +233,7 @@ func validate(c *core.Config, old core.Config) error {
 			return errors.New("team " + t.Name + " has a value out of range")
 		}
 	}
-	return nil
+	return validateShifts(c, ids, teams)
 }
 
 func (a *App) putConfig(w http.ResponseWriter, r *http.Request, org int64) {
@@ -250,6 +251,7 @@ func (a *App) putConfig(w http.ResponseWriter, r *http.Request, org int64) {
 		fail(w, err)
 		return
 	}
+	keepShifts(&c, old)
 	if err := validate(&c, old); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -279,11 +281,8 @@ func (a *App) onCall(w http.ResponseWriter, r *http.Request, org int64) {
 	out := []entry{}
 	for _, t := range c.Teams {
 		e := entry{Team: t.Name, Chain: []string{}}
-		for i := range t.Members {
-			if p, ok := c.Person(t.OnCall(time.Now(), i)); ok {
-				e.Chain = append(e.Chain, p.Name)
-			}
-		}
+		chain, _ := c.Chain(t, time.Now())
+		e.Chain = names(c, chain)
 		out = append(out, e)
 	}
 	reply(w, out)

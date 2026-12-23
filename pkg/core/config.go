@@ -61,6 +61,7 @@ type Config struct {
 	Version int64    `json:"version"`
 	People  []Person `json:"people"`
 	Teams   []Team   `json:"teams"`
+	Shifts  []Shift  `json:"shifts"`
 }
 
 // Team finds a team by name.

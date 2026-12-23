@@ -7,6 +7,11 @@ import { Config, LANGUAGES, Person, Team } from '../types';
 import { LoadError, useLoad } from './shared';
 
 const load = () => api.get<Config>('/config');
+/** An instant as the value of a datetime-local input. */
+const toLocal = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 export default function Teams() {
@@ -51,7 +56,10 @@ function Editor({ initial }: { initial: Config }) {
 
   return (
     <>
-      <p>Save before using Test call. Phones are shown masked. Alerts are routed by their &quot;team&quot; label.</p>
+      <p>
+        Save before using Test call. Phones are shown masked. Alerts are routed by their &quot;team&quot; label.
+        Renaming or removing a team or person also removes their scheduled periods.
+      </p>
       {message && <Alert title={message.text} severity={message.severity} />}
       <TabsBar>
         <Tab label="Teams" counter={teams.length} active={tab === 'teams'} onChangeTab={() => setTab('teams')} />
@@ -148,6 +156,18 @@ function Editor({ initial }: { initial: Config }) {
                     onChange={(e) => team(i, { rotationHours: Number(e.currentTarget.value) })}
                   />
                 </Field>
+                {t.rotationHours > 0 && (
+                  <Field label="First handover" description="Turns change from this moment">
+                    <Input
+                      type="datetime-local"
+                      value={toLocal(t.rotationStart)}
+                      onChange={(e) =>
+                        e.currentTarget.value &&
+                        team(i, { rotationStart: new Date(e.currentTarget.value).toISOString() })
+                      }
+                    />
+                  </Field>
+                )}
                 <Field label="Max calls" description="0 = one per member">
                   <Input
                     type="number"

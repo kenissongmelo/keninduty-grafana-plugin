@@ -1,53 +1,67 @@
 import React, { useState } from 'react';
-import { PluginPage } from '@grafana/runtime';
-import { EmptyState, Input } from '@grafana/ui';
-import { Panel } from '../components/ui';
-import { api } from '../api';
+import { config as grafana, PluginPage } from '@grafana/runtime';
+import { Alert, EmptyState, LinkButton, Tab, TabsBar } from '@grafana/ui';
+import { api, errorText, PLUGIN_ID } from '../api';
+import { Config, full, FullConfig } from '../types';
+import Calendar from './oncall/Calendar';
+import Periods from './oncall/Periods';
+import Sheets from './oncall/Sheets';
+import Week from './oncall/Week';
 import { LoadError, useLoad } from './shared';
 
-const load = () => api.get<Array<{ team: string; chain: string[] }>>('/oncall');
+const load = () => api.get<Config>('/config').then(full);
 
 export default function OnCall() {
-  const { data, error } = useLoad(load, 30000);
-  const [search, setSearch] = useState('');
-  const shown = (data ?? []).filter((t) =>
-    `${t.team} ${t.chain.join(' ')}`.toLowerCase().includes(search.toLowerCase())
-  );
+  const { data, error, reload } = useLoad(load);
+  const [tab, setTab] = useState<'week' | 'calendar' | 'periods' | 'sheets'>('week');
+  const [failure, setFailure] = useState('');
+  // The server enforces permissions; this only hides what would be refused.
+  const canEdit = grafana.bootData.user.orgRole !== 'Viewer';
+
+  const save = async (next: FullConfig) => {
+    try {
+      await api.saveConfig(next);
+      setFailure('');
+      await reload();
+      return true;
+    } catch (e) {
+      setFailure(errorText(e));
+      await reload();
+      return false;
+    }
+  };
+
   return (
     <PluginPage>
       <LoadError error={error} />
-      {data?.length === 0 && <EmptyState variant="call-to-action" message="Add a team in Teams & people" />}
-      {!!data?.length && (
-        <Panel
-          title={`${shown.length} of ${data.length} teams`}
-          extra={
-            <Input
-              width={32}
-              placeholder="Find team or person"
-              value={search}
-              onChange={(e) => setSearch(e.currentTarget.value)}
+      {failure && <Alert title={failure} severity="error" />}
+      {data?.teams.length === 0 && (
+        <EmptyState variant="call-to-action" message="Create a team to start a schedule">
+          <LinkButton href={`/a/${PLUGIN_ID}/teams`}>Teams &amp; people</LinkButton>
+        </EmptyState>
+      )}
+      {data && (
+        <>
+          <TabsBar>
+            <Tab label="All teams" active={tab === 'week'} onChangeTab={() => setTab('week')} />
+            <Tab label="Calendar" active={tab === 'calendar'} onChangeTab={() => setTab('calendar')} />
+            <Tab
+              label="Stand-by and absences"
+              counter={data.shifts.length}
+              active={tab === 'periods'}
+              onChangeTab={() => setTab('periods')}
             />
-          }
-        >
-          <table className="filter-table">
-            <thead>
-              <tr>
-                <th>Team</th>
-                <th>On call now</th>
-                <th>Escalation order</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((t) => (
-                <tr key={t.team}>
-                  <td>{t.team}</td>
-                  <td>{t.chain[0] ?? 'nobody'}</td>
-                  <td>{t.chain.join(' → ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
+            {canEdit && <Tab label="Import / export" active={tab === 'sheets'} onChangeTab={() => setTab('sheets')} />}
+          </TabsBar>
+          {tab === 'week' && data.teams.length > 0 && <Week teams={data.teams.map((t) => t.name)} />}
+          {tab === 'calendar' && data.teams.length > 0 && (
+            <Calendar teams={data.teams.map((t) => t.name)} version={data.version} />
+          )}
+          {tab === 'periods' && (
+            <Periods config={data} canEdit={canEdit} save={(shifts) => save({ ...data, shifts })} />
+          )}
+          {tab === 'sheets' && <Sheets config={data} save={save} />}
+        </>
       )}
     </PluginPage>
   );

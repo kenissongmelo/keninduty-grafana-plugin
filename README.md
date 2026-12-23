@@ -138,3 +138,7 @@ Below you can find source code for existing app plugins and other related docume
 ## Roadmap
 
 - External on-call API, with the local schedule as fallback. **Not implemented yet.** Contract (in Portuguese): [docs/api-de-plantao.md](docs/api-de-plantao.md).
+
+## Schedules
+
+Each team has its own members, escalation order, rotation and retry settings. In **On call** you can also schedule stand-by periods, absences and periods without coverage, see every team for the week or one team on a calendar, and import or export people and schedules as CSV (Excel).
