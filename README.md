@@ -4,6 +4,18 @@ Plugin de app para o Grafana que **liga para quem está de plantão** quando um 
 
 ![logo](src/img/logo.svg)
 
+> **English:** KeninDuty is a free, open-source Grafana app plugin that phones whoever is on call when an alert fires, speaks the alert and escalates until someone answers. You use your own Twilio account. The plugin's documentation in English is in [src/README.md](src/README.md); this page is in Portuguese.
+
+Gratuito e de código aberto (Apache-2.0). Cada instalação usa as próprias credenciais. Projeto independente, sem vínculo com a Grafana Labs ou a Twilio.
+
+![Visão geral](src/img/screenshots/overview.png)
+
+| Alertas e roteamento | Calendário de plantão | Times |
+|---|---|---|
+| ![](src/img/screenshots/routing.png) | ![](src/img/screenshots/calendar.png) | ![](src/img/screenshots/teams.png) |
+
+> **Estado:** versão 1.0.0 ainda não publicada no catálogo da Grafana e **não assinada**. Ligações reais foram testadas com a variante que usa SQLite; a versão com PostgreSQL passa nos testes automatizados e em um Grafana local, sem ligação real.
+
 ## O que ele faz
 
 - Ligações pela **sua** conta Twilio, em português, inglês ou espanhol.
@@ -31,7 +43,8 @@ Na Twilio, habilite o país de destino em **Voice → Settings → Geo permissio
 ## Instalação
 
 ```bash
-git clone <URL deste repositório> keninduty && cd keninduty
+git clone https://github.com/OWNER/keninduty-grafana-plugin
+cd keninduty-grafana-plugin
 npm install
 npm run build
 mage buildAll
@@ -142,6 +155,34 @@ Se a voz externa falhar, a Twilio fala o alerta mesmo assim.
 
 Publique `twilio-function/ack.protected.js` como Twilio Function, defina `SYNC_SERVICE_SID` com um serviço do Twilio Sync, e informe a URL da função e o SID na configuração.
 
+## Webhooks externos
+
+Além do Grafana, qualquer sistema que envie um `POST` com JSON pode acionar o plantão.
+
+1. Em **Configuration → External sources**, declare a origem e onde está cada campo (caminhos separados por ponto):
+
+```json
+[{"name":"zabbix","fields":{"team":"host.group","name":"subject","status":"state","severity":"level","summary":"message","fingerprint":"eventid"}}]
+```
+
+2. Envie com o token de uma service account de papel Editor:
+
+```bash
+curl -X POST "https://SEU-GRAFANA/api/plugins/kenissonmelo-keninduty-app/resources/ingest/external/zabbix" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"host":{"group":"infra"},"subject":"Disco cheio","state":"problem","level":"critical","eventid":"123"}'
+```
+
+| Campo | Regra |
+|---|---|
+| `name` | obrigatório |
+| `team` | um time, ou vários separados por vírgula |
+| `status` | `resolved`, `ok`, `recovery`, `recovered` ou `closed` encerram; qualquer outro valor dispara |
+| `fingerprint` | identifica o alerta; sem ele, vale o par time e nome |
+| `severity`, `summary` | opcionais |
+
+Um campo sem mapeamento é lido pelo próprio nome. O corpo pode ter até 1 MB. Os últimos envios e os erros de leitura aparecem em **Sources**.
+
 ## Permissões
 
 | Ação | Papel |
@@ -182,6 +223,10 @@ PostgreSQL. O plugin não lê arquivos nem variáveis de ambiente.
 - Desative o plugin pela aba **Configuration**; antes, ligue o dry run.
 - Alertas do Prometheus Alertmanager, várias réplicas do Grafana, ElevenLabs e "tecle 1" ainda não foram testados em produção.
 - A integração com uma API externa de plantão **não está implementada**; veja o [contrato proposto](docs/api-de-plantao.md).
+
+## Falhas de segurança
+
+Veja [SECURITY.md](SECURITY.md). Não abra issue pública com detalhes.
 
 ## Desenvolvimento
 
