@@ -35,6 +35,8 @@ type Incident struct {
 	Attempts int     `json:"attempts"`
 	// Errors counts calls that failed before any phone could ring.
 	Errors int `json:"errors"`
+	// Person is who is being, or was last, called.
+	Person string `json:"person,omitempty"`
 	// Chain is the escalation order, fixed when the incident opens.
 	Chain     []string  `json:"chain"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -63,6 +65,10 @@ type Store interface {
 	Update(ctx context.Context, in Incident) error
 	Get(ctx context.Context, org int64, id string) (Incident, error)
 	List(ctx context.Context, org int64, limit int) ([]Incident, error)
+	// Between returns the incidents created in [from, to), newest first.
+	Between(ctx context.Context, org int64, from, to time.Time) ([]Incident, error)
+	// WithFingerprint returns every incident that mentions an alert fingerprint.
+	WithFingerprint(ctx context.Context, org int64, fingerprint string) ([]Incident, error)
 	Active(ctx context.Context, org int64) ([]Incident, error)
 	// Count increments a counter and returns the new value.
 	Count(ctx context.Context, key string) (int, error)

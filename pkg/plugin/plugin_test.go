@@ -149,12 +149,13 @@ func TestIngestScopedByOrgAndDryRun(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 	a.tick(context.Background())
-	var list []core.Incident
-	_ = json.Unmarshal(call(a, viewer, 1, "GET", "/incidents", "").Body.Bytes(), &list)
+	var h history
+	_ = json.Unmarshal(call(a, viewer, 1, "GET", "/incidents", "").Body.Bytes(), &h)
+	list := h.Items
 	if len(list) != 1 || list[0].State != core.StateDelivered || !strings.Contains(list[0].Reason, "dry run") {
 		t.Fatalf("%+v", list)
 	}
-	if other := call(a, viewer, 2, "GET", "/incidents", "").Body.String(); strings.TrimSpace(other) != "[]" {
+	if other := call(a, viewer, 2, "GET", "/incidents", "").Body.String(); !strings.Contains(other, `"total":0`) {
 		t.Fatal(other)
 	}
 }

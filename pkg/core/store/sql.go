@@ -256,6 +256,28 @@ func (s *SQL) List(ctx context.Context, org int64, limit int) ([]core.Incident, 
 	return s.query(ctx, "SELECT body FROM incidents WHERE org = ? ORDER BY created DESC LIMIT ?", org, limit)
 }
 
+// Between returns the history of a period.
+func (s *SQL) Between(ctx context.Context, org int64, from, to time.Time) ([]core.Incident, error) {
+	var lower int64
+	if !from.IsZero() {
+		lower = from.UnixNano()
+	}
+	return s.query(ctx, "SELECT body FROM incidents WHERE org = ? AND created >= ? AND created < ? ORDER BY created DESC", org, lower, to.UnixNano())
+}
+
+// WithFingerprint finds incidents however old they are.
+func (s *SQL) WithFingerprint(ctx context.Context, org int64, fingerprint string) ([]core.Incident, error) {
+	value, err := json.Marshal(fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	find := "instr(body, ?)"
+	if s.postgres {
+		find = "strpos(body, ?)"
+	}
+	return s.query(ctx, "SELECT body FROM incidents WHERE org = ? AND "+find+" > 0", org, `"fingerprint":`+string(value))
+}
+
 func (s *SQL) Active(ctx context.Context, org int64) ([]core.Incident, error) {
 	return s.query(ctx, "SELECT body FROM incidents WHERE org = ? AND active = 1 ORDER BY created", org)
 }

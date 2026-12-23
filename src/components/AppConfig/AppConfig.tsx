@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
 import { AppPluginMeta, PluginConfigPageProps } from '@grafana/data';
-import { Alert, Button, Combobox, Field, FieldSet, InlineSwitch, Input, SecretInput, Stack, TextArea } from '@grafana/ui';
+import {
+  Alert,
+  Button,
+  Combobox,
+  Field,
+  FieldSet,
+  InlineSwitch,
+  Input,
+  SecretInput,
+  Stack,
+  TextArea,
+} from '@grafana/ui';
 import { errorText, request } from '../../api';
 import { SECRET_FIELDS, secretsToSend } from '../../settings';
 

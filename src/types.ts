@@ -41,3 +41,13 @@ export interface Status {
 }
 
 export const LANGUAGES = ['pt-BR', 'en-US', 'es-ES'];
+
+export interface History {
+  total: number;
+  items: Incident[];
+  stats: { open: number; answered: number; problems: number; secondsToAnswer: number };
+  perDay: Array<{ day: string; count: number }>;
+  teams: string[];
+  sources: string[];
+  severities: string[];
+}

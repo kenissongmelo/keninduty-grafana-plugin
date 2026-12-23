@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -21,6 +22,8 @@ const (
 	dialTimeout  = 30 * time.Second
 	// Calls that fail without ringing are retried this many times.
 	maxErrors = 5
+	// Calls and status checks of different people run side by side.
+	parallelCalls = 8
 )
 
 // Options configures an Engine.
@@ -147,7 +150,7 @@ func (e *Engine) mutate(ctx context.Context, org int64, id string, fn func(*Inci
 }
 
 func (e *Engine) resolve(ctx context.Context, org int64, a Alert) error {
-	list, err := e.store.List(ctx, org, 500)
+	list, err := e.store.WithFingerprint(ctx, org, a.Fingerprint)
 	if err != nil {
 		return err
 	}
@@ -201,18 +204,61 @@ func (e *Engine) Tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var errs []error
+	cfg, err := e.store.Config(ctx, e.o.Org)
+	if err != nil {
+		return err
+	}
+	// Someone on a call is not rung again: their other incidents wait.
+	busy := map[string]bool{}
+	for _, in := range list {
+		if in.State == StateCalling && in.Person != "" {
+			busy[in.Person] = true
+		}
+	}
+	var (
+		mu   sync.Mutex
+		wg   sync.WaitGroup
+		errs []error
+	)
+	slots := make(chan struct{}, parallelCalls)
+	run := func(id string, fn func() error) {
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			defer func() {
+				if r := recover(); r != nil {
+					e.o.Warn("engine panic", fmt.Errorf("incident %s: %v", id, r))
+				}
+			}()
+			if err := fn(); err != nil {
+				mu.Lock()
+				errs = append(errs, fmt.Errorf("incident %s: %w", id, err))
+				mu.Unlock()
+			}
+		}()
+	}
+	now := e.o.Now()
 	for _, in := range list {
 		switch in.State {
 		case StatePending:
-			err = e.dial(ctx, in.ID)
+			if in.NextAt.After(now) || len(in.Chain) == 0 {
+				continue
+			}
+			person := in.Chain[in.Attempts%len(in.Chain)]
+			if busy[person] {
+				continue
+			}
+			if p, ok := cfg.Person(person); ok && p.Phone != "" {
+				busy[person] = true
+			}
+			run(in.ID, func() error { return e.dial(ctx, in.ID) })
 		case StateCalling:
-			err = e.poll(ctx, in)
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("incident %s: %w", in.ID, err))
+			run(in.ID, func() error { return e.poll(ctx, in) })
 		}
 	}
+	wg.Wait()
 	return errors.Join(errs...)
 }
 
@@ -276,6 +322,9 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 			return false
 		}
 		in.State, in.CallSID, in.ClaimedAt = StateCalling, "", now
+		if len(in.Chain) > 0 {
+			in.Person = in.Chain[in.Attempts%len(in.Chain)]
+		}
 		in.Attempts++
 		return true
 	})

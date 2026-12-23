@@ -156,15 +156,6 @@ func (a *App) ingestExternal(w http.ResponseWriter, r *http.Request, org int64) 
 	http.Error(w, "unknown source", http.StatusNotFound)
 }
 
-func (a *App) incidents(w http.ResponseWriter, r *http.Request, org int64) {
-	list, err := a.store.List(r.Context(), org, 200)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	reply(w, list)
-}
-
 func (a *App) ack(w http.ResponseWriter, r *http.Request, org int64) {
 	id := r.PathValue("id")
 	if err := a.engine(org).Ack(r.Context(), org, id, login(r)); err != nil {

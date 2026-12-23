@@ -33,14 +33,17 @@ export default function Sources() {
       <FieldSet label="Grafana Alerting">
         {status.data?.hmac && (
           <Alert title="An HMAC secret is configured" severity="warning">
-            After creating the contact point, set the same secret in its HMAC signature settings, otherwise every alert is
-            rejected.
+            After creating the contact point, set the same secret in its HMAC signature settings, otherwise every alert
+            is rejected.
           </Alert>
         )}
         <Field label="Webhook URL" description="Grafana calls this address itself">
           <Input value={url} onChange={(e) => setUrl(e.currentTarget.value)} />
         </Field>
-        <Button onClick={create} disabled={!config.bootData.user.isGrafanaAdmin && config.bootData.user.orgRole !== 'Admin'}>
+        <Button
+          onClick={create}
+          disabled={!config.bootData.user.isGrafanaAdmin && config.bootData.user.orgRole !== 'Admin'}
+        >
           Create contact point
         </Button>
       </FieldSet>
