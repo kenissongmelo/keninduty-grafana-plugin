@@ -17,6 +17,14 @@ const (
 // keepShifts preserves the schedule when a save does not mention it, dropping
 // periods of people or teams that no longer exist. Send [] to clear it.
 func keepShifts(c *core.Config, old core.Config) {
+	if c.Rules == nil {
+		c.Rules = []core.Rule{}
+		for _, r := range old.Rules {
+			if _, ok := c.Team(r.Team); r.Team == "" || ok {
+				c.Rules = append(c.Rules, r)
+			}
+		}
+	}
 	if c.Shifts != nil {
 		return
 	}
@@ -31,6 +39,23 @@ func keepShifts(c *core.Config, old core.Config) {
 }
 
 func validateShifts(c *core.Config, people, teams map[string]bool) error {
+	if len(c.Rules) > maxShifts {
+		return errors.New("too many alert rules")
+	}
+	seen := map[string]bool{}
+	for _, r := range c.Rules {
+		key := r.Alert + "\x00" + r.Severity
+		if seen[key] {
+			return errors.New("two rules for the same alert")
+		}
+		seen[key] = true
+		if r.Team != "" && !teams[r.Team] {
+			return errors.New("a rule points to a team that does not exist")
+		}
+		if len(r.Alert) > 200 || len(r.Severity) > 50 {
+			return errors.New("a rule is too long")
+		}
+	}
 	if len(c.Shifts) > maxShifts {
 		return errors.New("too many scheduled periods: remove old ones")
 	}

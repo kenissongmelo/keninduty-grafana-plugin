@@ -57,7 +57,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 // Cells a spreadsheet would run as a formula are written as text.
-const write = (rows: Array<Array<string | number>>) =>
+export const writeCsv = (rows: Array<Array<string | number>>) =>
   '\ufeff' +
   rows
     .map((r) =>
@@ -128,7 +128,7 @@ export function exportPeople(config: FullConfig) {
       return p ? [row(t.name, i + 1, p)] : [];
     })
   );
-  return write([PEOPLE, ...rows, ...config.people.filter((p) => !listed.has(p.id)).map((p) => row('', '', p))]);
+  return writeCsv([PEOPLE, ...rows, ...config.people.filter((p) => !listed.has(p.id)).map((p) => row('', '', p))]);
 }
 
 /** Adds and updates people and teams by name. Nothing is removed. */
@@ -178,7 +178,7 @@ export function importPeople(text: string, config: FullConfig) {
 
 export function exportSchedule(config: FullConfig) {
   const name = (id: string) => config.people.find((p) => p.id === id)?.name ?? '';
-  return write([
+  return writeCsv([
     SCHEDULE,
     ...config.shifts.map((s) => [
       s.kind,

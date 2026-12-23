@@ -76,8 +76,13 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 		return err
 	}
 	now := e.o.Now()
-	byTeam := map[string][]Alert{}
-	var teams []string
+	// Alerts of one team share an incident; the muted ones get their own.
+	type route struct {
+		team string
+		call bool
+	}
+	groups := map[route][]Alert{}
+	var routes []route
 	for _, a := range alerts {
 		if a.Status == Resolved {
 			if err := e.resolve(ctx, org, a); err != nil {
@@ -90,16 +95,18 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 			}
 			continue
 		}
-		if _, ok := byTeam[a.Team]; !ok {
-			teams = append(teams, a.Team)
+		call, team := cfg.Route(a)
+		to := route{team, call}
+		if _, ok := groups[to]; !ok {
+			routes = append(routes, to)
 		}
-		byTeam[a.Team] = append(byTeam[a.Team], a)
+		groups[to] = append(groups[to], a)
 	}
-	for _, team := range teams {
-		in := Incident{ID: newID(), OrgID: org, Team: team, Alerts: byTeam[team], State: StatePending, CreatedAt: now, NextAt: now}
+	for _, to := range routes {
+		in := Incident{ID: newID(), OrgID: org, Team: to.team, Alerts: groups[to], State: StatePending, CreatedAt: now, NextAt: now}
 		in.log(now, "received")
 		reason := "no team with members matches this alert"
-		if t, ok := cfg.Team(team); ok {
+		if t, ok := cfg.Team(to.team); ok && to.call {
 			var source string
 			in.Chain, source = cfg.Chain(t, now)
 			switch source {
@@ -109,7 +116,11 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 				in.log(now, "using the on-call schedule")
 			}
 		}
-		if len(in.Chain) == 0 {
+		switch {
+		case !to.call:
+			in.State, in.Reason = StateMuted, "a rule says this alert does not call"
+			in.log(now, in.Reason)
+		case len(in.Chain) == 0:
 			in.State, in.Reason = StateNoRoute, reason
 			in.log(now, in.Reason)
 		}
@@ -180,6 +191,7 @@ func (e *Engine) resolve(ctx context.Context, org int64, a Alert) error {
 			}
 			if changed && open == 0 {
 				in.State = StateResolved
+				in.settleCall("alert resolved")
 				in.log(e.o.Now(), "resolved")
 			}
 			return changed
@@ -198,6 +210,7 @@ func (e *Engine) Ack(ctx context.Context, org int64, id, by string) error {
 			return false
 		}
 		in.State, in.Reason = StateAcked, ""
+		in.settleCall("acknowledged")
 		in.log(e.o.Now(), "acknowledged by "+by)
 		return true
 	})
@@ -273,6 +286,7 @@ func (e *Engine) failAttempt(in *Incident, team Team, reason string) {
 	now := e.o.Now()
 	in.Reason, in.CallSID = reason, ""
 	in.log(now, reason)
+	in.settleCall(reason)
 	if in.Attempts < team.attempts(len(in.Chain)) {
 		in.State, in.NextAt = StatePending, now.Add(team.retry())
 		return
@@ -288,6 +302,7 @@ func (e *Engine) failDial(in *Incident, team Team, reason string) {
 	in.Attempts--
 	in.Reason, in.CallSID = reason, ""
 	in.log(now, reason)
+	in.settleCall(reason)
 	if in.Errors < maxErrors {
 		in.State, in.NextAt = StatePending, now.Add(team.retry()*time.Duration(in.Errors))
 		return
@@ -380,7 +395,11 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 	}
 	text := e.o.Render(lang, open)
 	if e.o.DryRun {
-		return stop(StateDelivered, fmt.Sprintf("dry run: would call %s (%s)", person.Name, Mask(person.Phone)))
+		return finish(func(x *Incident) {
+			x.State, x.Reason = StateDelivered, fmt.Sprintf("dry run: would call %s (%s)", person.Name, Mask(person.Phone))
+			x.log(e.o.Now(), x.Reason)
+			x.Calls = append(x.Calls, Call{At: now, Person: person.Name, Result: CallSimulated})
+		})
 	}
 	n, err := e.store.Count(ctx, fmt.Sprintf("calls|%d|%s", org, now.UTC().Format(time.DateOnly)))
 	if err != nil {
@@ -417,10 +436,14 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 	defer cancel()
 	sid, err := e.calls.Call(dialCtx, person.Phone, twiml)
 	if err != nil {
-		return finish(func(x *Incident) { e.failDial(x, team, err.Error()) })
+		return finish(func(x *Incident) {
+			x.Calls = append(x.Calls, Call{At: now, Person: person.Name, Result: CallRinging})
+			e.failDial(x, team, err.Error())
+		})
 	}
 	return finish(func(x *Incident) {
 		x.CallSID = sid
+		x.Calls = append(x.Calls, Call{At: now, Person: person.Name, Result: CallRinging})
 		x.log(e.o.Now(), fmt.Sprintf("calling %s (%s)", person.Name, Mask(person.Phone)))
 	})
 }
@@ -477,6 +500,7 @@ func (e *Engine) poll(ctx context.Context, in Incident) error {
 			default:
 				x.State, x.Reason = StateDelivered, ""
 				x.log(e.o.Now(), "call answered")
+				x.settleCall(CallAnswered)
 			}
 		})
 	case "busy", "no-answer", "failed", "canceled":

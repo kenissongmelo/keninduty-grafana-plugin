@@ -62,6 +62,7 @@ type Config struct {
 	People  []Person `json:"people"`
 	Teams   []Team   `json:"teams"`
 	Shifts  []Shift  `json:"shifts"`
+	Rules   []Rule   `json:"rules"`
 }
 
 // Team finds a team by name.

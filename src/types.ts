@@ -19,6 +19,7 @@ export interface Config {
   people: Person[] | null;
   teams: Team[] | null;
   shifts?: Shift[] | null;
+  rules?: AlertRule[] | null;
 }
 
 /** A configuration with every list present. */
@@ -27,6 +28,7 @@ export interface FullConfig {
   people: Person[];
   teams: Team[];
   shifts: Shift[];
+  rules: AlertRule[];
 }
 
 export const full = (c: Config): FullConfig => ({
@@ -34,6 +36,7 @@ export const full = (c: Config): FullConfig => ({
   people: c.people ?? [],
   teams: c.teams ?? [],
   shifts: c.shifts ?? [],
+  rules: c.rules ?? [],
 });
 
 export interface Incident {
@@ -84,4 +87,25 @@ export interface Shift {
 export interface ScheduleDay {
   day: string;
   segments: Array<{ from: string; to: string; chain: string[]; source: 'rotation' | 'schedule' | 'uncovered' }>;
+}
+
+export interface AlertRule {
+  alert: string;
+  severity: string;
+  team: string;
+  call: boolean;
+}
+
+export interface SeenAlert {
+  alert: string;
+  team: string;
+  severity: string;
+  count: number;
+  lastAt: string;
+}
+
+export interface Activations {
+  calls: Array<{ at: string; person: string; team: string; alert: string; result: string; incident: string }>;
+  people: Array<{ person: string; calls: number; answered: number }>;
+  alerts: SeenAlert[];
 }

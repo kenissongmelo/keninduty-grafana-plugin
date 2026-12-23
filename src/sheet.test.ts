@@ -5,6 +5,7 @@ const config: FullConfig = {
   version: 1,
   people: [{ id: 'a', name: 'Ana; "A"', phone: '+5511999999999', language: 'pt-BR' }],
   teams: [{ name: 'infra', members: ['a'], rotationHours: 0, rotationStart: '', maxAttempts: 0, retrySeconds: 30 }],
+  rules: [],
   shifts: [
     {
       id: 's',

@@ -62,6 +62,7 @@ func (a *App) routes() *http.ServeMux {
 	handle("GET /export", ActionContacts, a.export)
 	handle("GET /oncall", ActionRead, a.onCall)
 	handle("GET /schedule", ActionRead, a.schedule)
+	handle("GET /activations", ActionRead, a.activations)
 	handle("GET /status", ActionRead, a.status)
 	handle("POST /test-call", ActionWrite, a.testCall)
 	handle("GET /payloads", ActionContacts, a.recentPayloads)

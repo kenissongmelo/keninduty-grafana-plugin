@@ -15,12 +15,34 @@ const (
 	StateNoRoute   = "no_route"
 	StateResolved  = "resolved"
 	StateAcked     = "acked"
+	StateMuted     = "muted"
 )
 
 // Event is one line of an incident timeline.
 type Event struct {
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`
+}
+
+// Results of a call that are not an error text.
+const (
+	CallRinging   = "ringing"
+	CallAnswered  = "answered"
+	CallSimulated = "simulated"
+)
+
+// Call is one time somebody was called. It holds no phone number.
+type Call struct {
+	At     time.Time `json:"at"`
+	Person string    `json:"person"`
+	Result string    `json:"result"`
+}
+
+// settleCall records how the call in progress ended.
+func (i *Incident) settleCall(result string) {
+	if n := len(i.Calls); n > 0 && i.Calls[n-1].Result == CallRinging {
+		i.Calls[n-1].Result = result
+	}
 }
 
 // Incident is a group of alerts of one team that leads to calls.
@@ -43,6 +65,7 @@ type Incident struct {
 	NextAt    time.Time `json:"nextAt"`
 	ClaimedAt time.Time `json:"claimedAt"`
 	Events    []Event   `json:"events"`
+	Calls     []Call    `json:"calls,omitempty"`
 	Version   int64     `json:"version"`
 }
 
