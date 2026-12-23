@@ -10,7 +10,30 @@ import (
 	"github.com/kenissonmelo/keninduty/pkg/core"
 )
 
-const maxSpoken = 600
+const (
+	maxSpoken = 600
+	// Twilio accepts 4000 characters of TwiML and the text is spoken twice.
+	maxEscaped = 1500
+)
+
+func truncate(s string) string {
+	r := []rune(s)
+	if len(r) > maxSpoken {
+		return string(r[:maxSpoken])
+	}
+	return s
+}
+
+func fitTwiML(s string) string {
+	r := []rune(truncate(s))
+	for {
+		var b bytes.Buffer
+		if xml.EscapeText(&b, []byte(string(r))) != nil || b.Len() <= maxEscaped {
+			return string(r)
+		}
+		r = r[:len(r)*9/10]
+	}
+}
 
 type language struct {
 	first, firstNoSev, more, press string
@@ -62,7 +85,7 @@ func Render(lang string, alerts []core.Alert) string {
 	if n := len(alerts) - 1; n > 0 {
 		out += ". " + fmt.Sprintf(l.more, n) + "."
 	}
-	return out
+	return truncate(out)
 }
 
 // Call describes the content of one phone call.
@@ -77,10 +100,7 @@ type Call struct {
 // TwiML renders the inline document sent to Twilio.
 func TwiML(c Call) (string, error) {
 	lang, l := pick(c.Lang)
-	text := []rune(c.Text)
-	if len(text) > maxSpoken {
-		text = text[:maxSpoken]
-	}
+	text := fitTwiML(c.Text)
 	var body bytes.Buffer
 	say := func(s string) error {
 		fmt.Fprintf(&body, `<Say language="%s" voice="%s">`, lang, l.voice)
@@ -104,7 +124,7 @@ func TwiML(c Call) (string, error) {
 				return "", err
 			}
 			body.WriteString("</Play>")
-		} else if err := say(string(text)); err != nil {
+		} else if err := say(text); err != nil {
 			return "", err
 		}
 		body.WriteString(`<Pause length="1"/>`)

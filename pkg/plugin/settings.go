@@ -2,8 +2,8 @@ package plugin
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 
@@ -57,6 +57,15 @@ type Settings struct {
 	PostgresDSN       Secret `json:"-"`
 }
 
+func choose(v, fallback string, options ...string) string {
+	for _, o := range options {
+		if strings.EqualFold(strings.TrimSpace(v), o) {
+			return o
+		}
+	}
+	return fallback
+}
+
 // LoadSettings reads the app settings, filling safe defaults: calls stay in
 // dry run until an admin turns it off.
 func LoadSettings(app backend.AppInstanceSettings) (Settings, error) {
@@ -66,9 +75,9 @@ func LoadSettings(app backend.AppInstanceSettings) (Settings, error) {
 			return s, fmt.Errorf("invalid plugin settings: %w", err)
 		}
 	}
-	if !message.Supported(s.DefaultLanguage) {
-		return s, errors.New("unsupported default language")
-	}
+	// A typo must not take the plugin, and with it every alert, down.
+	s.DefaultLanguage = choose(s.DefaultLanguage, message.Default, "pt-BR", "en-US", "es-ES")
+	s.VoiceProvider = choose(s.VoiceProvider, "twilio", "twilio", "google", "elevenlabs")
 	get := func(k string) Secret { return Secret(app.DecryptedSecureJSONData[k]) }
 	s.TwilioAuthToken = get("twilioAuthToken")
 	s.GoogleAPIKey = get("googleApiKey")

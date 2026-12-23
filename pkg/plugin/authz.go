@@ -64,10 +64,10 @@ func (a *authorizer) rbac(ctx context.Context) *authz.EnforcementClientImpl {
 }
 
 func (a *authorizer) allowed(r *http.Request, user *backend.User, action string) bool {
-	// Alert senders are service accounts. Only admins can create them, so a
-	// Viewer token is enough to deliver alerts and nothing else.
-	if action == ActionIngest && strings.HasPrefix(user.Login, "sa-") {
-		return true
+	// The alert sender's token is for delivering and reading only. A person who
+	// takes such a login merely loses rights.
+	if strings.HasPrefix(user.Login, "sa-") && action != ActionIngest && action != ActionRead {
+		return false
 	}
 	if idToken := r.Header.Get("X-Grafana-Id"); idToken != "" {
 		if client := a.rbac(r.Context()); client != nil {

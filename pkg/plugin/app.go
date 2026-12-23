@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -43,7 +44,10 @@ type App struct {
 	purged   time.Time
 
 	stop context.CancelFunc
-	done sync.WaitGroup
+	halt func()
+	// halted is set when an admin disables the plugin.
+	halted atomic.Bool
+	done   sync.WaitGroup
 }
 
 // NewApp builds an instance from the admin settings.
@@ -74,6 +78,7 @@ func NewApp(_ context.Context, app backend.AppInstanceSettings) (instancemgmt.In
 	a.stop = cancel
 	a.done.Add(1)
 	go a.run(ctx)
+	a.halt = func() { cancel(); a.done.Wait() }
 	return a, nil
 }
 
@@ -115,6 +120,7 @@ func (a *App) engine(org int64) *core.Engine {
 	o := core.Options{
 		Org: org, DryRun: s.DryRun, DailyLimit: s.DailyCallLimit, AllowedPrefixes: s.AllowedPrefixes,
 		DefaultLanguage: s.DefaultLanguage, Render: message.Render, Speak: a.speaker(),
+		Warn: func(msg string, err error) { log.DefaultLogger.Warn(msg, "error", err) },
 		TwiML: func(lang, text, audio, ack string) (string, error) {
 			return message.TwiML(message.Call{Lang: lang, Text: text, AudioURL: audio, AckURL: ack})
 		},
@@ -171,6 +177,14 @@ func (a *App) run(ctx context.Context) {
 
 // tick advances the organizations seen by this instance.
 func (a *App) tick(ctx context.Context) {
+	if a.halted.Load() {
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.DefaultLogger.Error("engine panic", "panic", r)
+		}
+	}()
 	a.mu.Lock()
 	orgs := make([]int64, 0, len(a.engines))
 	for org := range a.engines {

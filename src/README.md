@@ -32,10 +32,10 @@ Phone calls for your Grafana alerts. KeninDuty speaks the alert to whoever is on
 | Action | Basic role |
 |---|---|
 | See incidents and on call | Viewer |
-| Acknowledge, edit teams, test call | Editor |
+| Acknowledge, edit teams, test call, deliver alerts | Editor |
 | Audit log and configuration | Admin |
 
-Service accounts may deliver alerts with the Viewer role. Grafana Enterprise and Cloud can assign the plugin roles individually.
+External senders need a service account token with the Editor role. Grafana Enterprise and Cloud can assign the plugin roles individually.
 
 ## Voices
 
@@ -54,5 +54,7 @@ Deploy `twilio-function/ack.protected.js` from the repository as a Twilio Functi
 
 ## Limits
 
-- Pending calls resume after a Grafana restart once the plugin receives a request: an alert, a page view or a health check.
+- After a Grafana restart or failover, pending calls resume only once the plugin receives a request. Point an uptime check at `/api/plugins/kenissonmelo-keninduty-app/health` so this happens within seconds.
+- Disable the plugin from its **Configuration** tab. The **Disable** button of the Grafana plugin page does not stop calls that are already pending; turn on dry run first.
+- With an HMAC secret, use the header `X-Grafana-Alerting-Signature` and, if signing a timestamp, `X-Grafana-Alerting-Timestamp`.
 - External senders must be able to set an `Authorization` header.

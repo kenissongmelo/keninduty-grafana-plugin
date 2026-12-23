@@ -21,6 +21,7 @@ export default function Teams() {
 function Editor({ initial }: { initial: Config }) {
   const [people, setPeople] = useState<Person[]>(initial.people ?? []);
   const [teams, setTeams] = useState<Team[]>(initial.teams ?? []);
+  const [version, setVersion] = useState(initial.version ?? 0);
   const [message, setMessage] = useState<{ text: string; severity: 'success' | 'error' }>();
 
   const run = async (action: () => Promise<string>) => {
@@ -32,8 +33,9 @@ function Editor({ initial }: { initial: Config }) {
   };
   const save = () =>
     run(async () => {
-      const saved = await api.saveConfig({ people, teams });
+      const saved = await api.saveConfig({ version, people, teams });
       setPeople(saved.people ?? []);
+      setVersion(saved.version);
       return 'Saved';
     });
   const testCall = (personId: string) =>

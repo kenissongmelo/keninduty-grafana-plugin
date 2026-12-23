@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AppPluginMeta, PluginConfigPageProps } from '@grafana/data';
-import { Alert, Button, Field, FieldSet, InlineSwitch, Input, SecretInput, Stack, TextArea } from '@grafana/ui';
+import { Alert, Button, Combobox, Field, FieldSet, InlineSwitch, Input, SecretInput, Stack, TextArea } from '@grafana/ui';
 import { errorText, request } from '../../api';
 import { SECRET_FIELDS, secretsToSend } from '../../settings';
 
@@ -11,8 +11,6 @@ export interface AppConfigProps extends PluginConfigPageProps<AppPluginMeta<Json
 const TEXT_FIELDS: Array<[string, string, string?]> = [
   ['twilioAccountSid', 'Twilio account SID'],
   ['twilioFrom', 'Twilio phone number', 'Number that places the calls'],
-  ['defaultLanguage', 'Default call language', 'pt-BR, en-US or es-ES'],
-  ['voiceProvider', 'Voice provider', 'twilio, google or elevenlabs'],
   ['googleVoice', 'Google voice name', 'Optional'],
   ['elevenVoiceId', 'ElevenLabs voice ID'],
   ['bucketEndpoint', 'Audio bucket endpoint', 'S3 compatible host, for google and elevenlabs'],
@@ -20,6 +18,11 @@ const TEXT_FIELDS: Array<[string, string, string?]> = [
   ['bucketName', 'Audio bucket name'],
   ['ackUrl', 'Press 1 function URL', 'Optional, see the README'],
   ['syncServiceSid', 'Twilio Sync service SID', 'Required with press 1'],
+];
+
+const CHOICES: Array<[string, string, string[]]> = [
+  ['defaultLanguage', 'Default call language', ['pt-BR', 'en-US', 'es-ES']],
+  ['voiceProvider', 'Voice provider', ['twilio', 'google', 'elevenlabs']],
 ];
 
 const AppConfig = ({ plugin }: AppConfigProps) => {
@@ -33,6 +36,9 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
 
   const save = async (nextEnabled: boolean) => {
     try {
+      if (!nextEnabled) {
+        await request(`/api/plugins/${plugin.meta.id}/resources/stop`, 'POST', {});
+      }
       const next = {
         ...data,
         allowedPrefixes: prefixes
@@ -47,6 +53,10 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
         jsonData: next,
         secureJsonData: secretsToSend(secrets, reset),
       });
+      // Grafana applies new settings on the next backend request.
+      if (nextEnabled) {
+        await request(`/api/plugins/${plugin.meta.id}/resources/status`);
+      }
       window.location.reload();
     } catch (e) {
       setError(errorText(e));
@@ -83,6 +93,16 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
         </Field>
       </FieldSet>
       <FieldSet label="Providers">
+        {CHOICES.map(([key, label, options]) => (
+          <Field key={key} label={label}>
+            <Combobox
+              width={30}
+              options={options.map((value) => ({ label: value, value }))}
+              value={data[key] ?? options[0]}
+              onChange={(o) => set(key, o.value)}
+            />
+          </Field>
+        ))}
         {TEXT_FIELDS.map(([key, label, help]) => (
           <Field key={key} label={label} description={help}>
             <Input width={60} value={data[key] ?? ''} onChange={(e) => set(key, e.currentTarget.value.trim())} />

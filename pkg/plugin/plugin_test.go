@@ -60,7 +60,7 @@ var (
 	admin  = &backend.User{Login: "root", Role: "Admin"}
 	editor = &backend.User{Login: "ed", Role: "Editor"}
 	viewer = &backend.User{Login: "vi", Role: "Viewer"}
-	svc    = &backend.User{Login: "sa-1-keninduty", Role: "Viewer"}
+	svc    = &backend.User{Login: "sa-1-keninduty", Role: "Editor"}
 )
 
 func call(a *App, user *backend.User, org int64, method, path, body string, headers ...string) *httptest.ResponseRecorder {
@@ -99,6 +99,7 @@ func TestRoutesEnforceActions(t *testing.T) {
 		{editor, "GET", "/audit", "", 403},
 		{admin, "GET", "/audit", "", 200},
 		{svc, "POST", "/ingest/grafana", alertBody, 200},
+		{&backend.User{Login: "sa-renamed", Role: "Viewer"}, "POST", "/ingest/grafana", alertBody, 403},
 		{editor, "POST", "/ingest/grafana", alertBody, 200},
 		{svc, "PUT", "/config", teamBody, 403},
 		{editor, "DELETE", "/config", "", 405},
@@ -188,5 +189,45 @@ func TestTestCallAndStatus(t *testing.T) {
 	}
 	if s := call(a, viewer, 1, "GET", "/status", "").Body.String(); !strings.Contains(s, `"dryRun":true`) || strings.Contains(s, "SECRET") {
 		t.Fatal(s)
+	}
+}
+
+func TestBadChoicesFallBackInsteadOfBreaking(t *testing.T) {
+	s, err := LoadSettings(backend.AppInstanceSettings{JSONData: []byte(`{"defaultLanguage":"pt-br","voiceProvider":"Gogle"}`)})
+	if err != nil || s.DefaultLanguage != "pt-BR" || s.VoiceProvider != "twilio" {
+		t.Fatal(s.DefaultLanguage, s.VoiceProvider, err)
+	}
+}
+
+func TestStaleConfigIsRejected(t *testing.T) {
+	a := testApp(t, `{}`, nil)
+	call(a, editor, 1, "PUT", "/config", teamBody)
+	if w := call(a, editor, 1, "PUT", "/config", teamBody); w.Code != 409 {
+		t.Fatal(w.Code)
+	}
+}
+
+func TestPayloadsAreMasked(t *testing.T) {
+	a := testApp(t, `{"sources":[{"name":"z"}]}`, nil)
+	call(a, svc, 1, "POST", "/ingest/external/z", `{"name":"x","phone":"+5511987654321","api_token":"SECRET-TOKEN"}`)
+	p := call(a, editor, 1, "GET", "/payloads", "").Body.String()
+	if strings.Contains(p, "987654321") || strings.Contains(p, "SECRET-TOKEN") {
+		t.Fatal(p)
+	}
+}
+
+func TestStopHaltsTheEngine(t *testing.T) {
+	a := testApp(t, `{}`, nil)
+	if w := call(a, editor, 1, "POST", "/stop", ""); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+	call(a, editor, 1, "PUT", "/config", teamBody)
+	if w := call(a, admin, 1, "POST", "/stop", ""); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	call(a, svc, 1, "POST", "/ingest/grafana", alertBody)
+	a.tick(context.Background())
+	if l := call(a, viewer, 1, "GET", "/incidents", "").Body.String(); !strings.Contains(l, `"state":"pending"`) {
+		t.Fatal(l)
 	}
 }

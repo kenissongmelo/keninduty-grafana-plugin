@@ -25,6 +25,16 @@ const (
 	keptPayloads    = 20
 )
 
+var (
+	secretValue = regexp.MustCompile(`(?i)("[^"]*(token|password|secret|key|authorization)[^"]*"\s*:\s*)"[^"]*"?`)
+	phoneLike   = regexp.MustCompile(`\+\d{8,15}|\b\d{10,15}\b`)
+)
+
+func redact(s string) string {
+	s = secretValue.ReplaceAllString(s, `$1"***"`)
+	return phoneLike.ReplaceAllStringFunc(s, core.Mask)
+}
+
 var phonePattern = regexp.MustCompile(`^\+[1-9]\d{7,14}$`)
 
 type payload struct {
@@ -55,6 +65,7 @@ func (a *App) routes() *http.ServeMux {
 	handle("POST /test-call", ActionWrite, a.testCall)
 	handle("GET /payloads", ActionContacts, a.recentPayloads)
 	handle("GET /audit", ActionSettings, a.auditLog)
+	handle("POST /stop", ActionSettings, a.stopEngine)
 	return mux
 }
 
@@ -93,7 +104,7 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 }
 
 func (a *App) record(org int64, name string, body []byte, err error) {
-	p := payload{At: time.Now(), Source: name, Body: string(body[:min(len(body), 4096)])}
+	p := payload{At: time.Now(), Source: name, Body: redact(string(body[:min(len(body), 4096)]))}
 	if err != nil {
 		p.Error = err.Error()
 	}
@@ -226,7 +237,7 @@ func validate(c *core.Config, old core.Config) error {
 				return errors.New("team " + t.Name + " has an unknown member")
 			}
 		}
-		if t.MaxAttempts < 0 || t.MaxAttempts > 20 || t.RetrySeconds < 0 || t.RotationHours < 0 {
+		if t.MaxAttempts < 0 || t.MaxAttempts > 20 || t.RetrySeconds < 0 || t.RetrySeconds > 86400 || t.RotationHours < 0 || t.RotationHours > core.MaxRotationHours {
 			return errors.New("team " + t.Name + " has a value out of range")
 		}
 	}
@@ -252,10 +263,14 @@ func (a *App) putConfig(w http.ResponseWriter, r *http.Request, org int64) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := a.store.PutConfig(r.Context(), org, c); err != nil {
+	if err := a.store.PutConfig(r.Context(), org, c); errors.Is(err, core.ErrConflict) {
+		http.Error(w, "someone else changed the teams: reload the page and try again", http.StatusConflict)
+		return
+	} else if err != nil {
 		fail(w, err)
 		return
 	}
+	c.Version++
 	a.audit(r.Context(), org, login(r), "changed people and teams")
 	reply(w, masked(c))
 }
@@ -294,6 +309,7 @@ func (a *App) status(w http.ResponseWriter, _ *http.Request, _ int64) {
 		"twilioConfigured": s.TwilioAccountSID != "" && s.TwilioFrom != "" && s.TwilioAuthToken != "",
 		"voiceProvider":    s.VoiceProvider,
 		"pressOne":         s.AckURL != "" && s.SyncServiceSID != "",
+		"hmac":             s.GrafanaHMACSecret != "",
 		"sources":          names,
 	})
 }
@@ -339,4 +355,13 @@ func (a *App) auditLog(w http.ResponseWriter, r *http.Request, org int64) {
 		return
 	}
 	reply(w, list)
+}
+
+// stopEngine halts calling before the plugin is disabled. Saving the settings
+// again starts a new instance.
+func (a *App) stopEngine(w http.ResponseWriter, r *http.Request, org int64) {
+	a.halted.Store(true)
+	a.halt()
+	a.audit(r.Context(), org, login(r), "stopped calling")
+	reply(w, map[string]bool{"ok": true})
 }

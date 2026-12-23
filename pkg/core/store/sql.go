@@ -116,21 +116,36 @@ func (s *SQL) Config(ctx context.Context, org int64) (core.Config, error) {
 }
 
 func (s *SQL) PutConfig(ctx context.Context, org int64, c core.Config) error {
+	var old string
+	var current core.Config
+	err := s.db.QueryRowContext(ctx, s.q("SELECT body FROM docs WHERE org = ? AND name = 'config'"), org).Scan(&old)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		return err
+	default:
+		if err := json.Unmarshal([]byte(old), &current); err != nil {
+			return err
+		}
+	}
+	if c.Version != current.Version {
+		return core.ErrConflict
+	}
+	c.Version++
 	body, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
-	_, err = s.exec(ctx, "INSERT INTO docs (org, name, body) VALUES (?, 'config', ?) ON CONFLICT (org, name) DO UPDATE SET body = excluded.body", org, string(body))
-	return err
-}
-
-func (s *SQL) MarkSeen(ctx context.Context, key string, now, expireBefore time.Time) (bool, error) {
-	var expire int64
-	if !expireBefore.IsZero() {
-		expire = expireBefore.Unix()
+	var n int64
+	if old == "" {
+		n, err = s.exec(ctx, "INSERT INTO docs (org, name, body) VALUES (?, 'config', ?) ON CONFLICT (org, name) DO NOTHING", org, string(body))
+	} else {
+		n, err = s.exec(ctx, "UPDATE docs SET body = ? WHERE org = ? AND name = 'config' AND body = ?", string(body), org, old)
 	}
-	n, err := s.exec(ctx, "INSERT INTO seen (k, at) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET at = excluded.at WHERE seen.at < ?", key, now.Unix(), expire)
-	return n > 0, err
+	if err == nil && n == 0 {
+		return core.ErrConflict
+	}
+	return err
 }
 
 func (s *SQL) Forget(ctx context.Context, key string) error {
@@ -145,14 +160,49 @@ func active(in core.Incident) int {
 	return 0
 }
 
-func (s *SQL) Create(ctx context.Context, in core.Incident) error {
-	body, err := json.Marshal(in)
+// Open records the alert keys and creates the incident in one transaction, so
+// that a failure never leaves an alert marked as seen without its incident.
+func (s *SQL) Open(ctx context.Context, in core.Incident, keys []string, now, expireBefore time.Time) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
-	_, err = s.exec(ctx, "INSERT INTO incidents (id, org, active, created, version, body) VALUES (?, ?, ?, ?, ?, ?)",
-		in.ID, in.OrgID, active(in), in.CreatedAt.UnixNano(), in.Version, string(body))
-	return err
+	defer func() { _ = tx.Rollback() }()
+	run := func(query string, args ...any) (int64, error) {
+		res, err := tx.ExecContext(ctx, s.q(query), args...)
+		if err != nil {
+			return 0, err
+		}
+		return res.RowsAffected()
+	}
+	var fresh []core.Alert
+	for i, key := range keys {
+		n, err := run("INSERT INTO seen (k, at) VALUES (?, ?) ON CONFLICT (k) DO NOTHING", key, now.Unix())
+		if err == nil && n == 0 && !expireBefore.IsZero() {
+			n, err = run("UPDATE seen SET at = ? WHERE k = ? AND at < ?", now.Unix(), key, expireBefore.Unix())
+		}
+		if err == nil && n == 0 {
+			// A re-sent alert is still firing: keep its key away from the purge.
+			_, err = run("UPDATE seen SET at = ? WHERE k = ?", now.Unix(), key)
+		} else if err == nil {
+			fresh = append(fresh, in.Alerts[i])
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	if len(fresh) > 0 {
+		in.Alerts = fresh
+		body, err := json.Marshal(in)
+		if err != nil {
+			return false, err
+		}
+		if _, err := run("INSERT INTO incidents (id, org, active, created, version, body) VALUES (?, ?, ?, ?, ?, ?)",
+			in.ID, in.OrgID, active(in), in.CreatedAt.UnixNano(), in.Version, string(body)); err != nil {
+			return false, err
+		}
+	}
+	return len(fresh) > 0, tx.Commit()
 }
 
 func (s *SQL) Update(ctx context.Context, in core.Incident) error {

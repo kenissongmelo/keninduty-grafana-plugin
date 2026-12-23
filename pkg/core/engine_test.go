@@ -20,11 +20,17 @@ type fakeCalls struct {
 	twiml  []string
 	status core.CallStatus
 	err    error
+	onCall func(context.Context) error
 }
 
-func (f *fakeCalls) Call(_ context.Context, to, twiml string) (string, error) {
+func (f *fakeCalls) Call(ctx context.Context, to, twiml string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.onCall != nil {
+		if err := f.onCall(ctx); err != nil {
+			return "", err
+		}
+	}
 	f.to, f.twiml = append(f.to, to), append(f.twiml, twiml)
 	if f.err != nil {
 		return "", f.err
@@ -178,6 +184,8 @@ func TestPrefixBlockedAndDryRunAndLimit(t *testing.T) {
 		e := r.engine()
 		r.handle(e, firing("1", "infra"))
 		r.tick(e)
+		r.now = r.now.Add(time.Hour)
+		r.tick(e) // a blocked prefix moves on to the next person first
 		if r.calls.count() != 0 || r.only().State != c.state {
 			t.Errorf("%s: calls %d state %s", c.name, r.calls.count(), r.only().State)
 		}

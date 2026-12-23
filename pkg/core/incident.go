@@ -25,14 +25,18 @@ type Event struct {
 
 // Incident is a group of alerts of one team that leads to calls.
 type Incident struct {
-	ID        string    `json:"id"`
-	OrgID     int64     `json:"orgId"`
-	Team      string    `json:"team"`
-	Alerts    []Alert   `json:"alerts"`
-	State     string    `json:"state"`
-	Reason    string    `json:"reason,omitempty"`
-	CallSID   string    `json:"callSid,omitempty"`
-	Attempts  int       `json:"attempts"`
+	ID       string  `json:"id"`
+	OrgID    int64   `json:"orgId"`
+	Team     string  `json:"team"`
+	Alerts   []Alert `json:"alerts"`
+	State    string  `json:"state"`
+	Reason   string  `json:"reason,omitempty"`
+	CallSID  string  `json:"callSid,omitempty"`
+	Attempts int     `json:"attempts"`
+	// Errors counts calls that failed before any phone could ring.
+	Errors int `json:"errors"`
+	// Chain is the escalation order, fixed when the incident opens.
+	Chain     []string  `json:"chain"`
 	CreatedAt time.Time `json:"createdAt"`
 	NextAt    time.Time `json:"nextAt"`
 	ClaimedAt time.Time `json:"claimedAt"`
@@ -43,17 +47,18 @@ type Incident struct {
 // Active reports whether the engine still has work to do.
 func (i Incident) Active() bool { return i.State == StatePending || i.State == StateCalling }
 
-// ErrConflict means the incident changed since it was read.
-var ErrConflict = errors.New("incident changed concurrently")
+// ErrConflict means the data changed since it was read.
+var ErrConflict = errors.New("changed concurrently")
 
 // Store persists engine state. Every method is scoped by organization.
 type Store interface {
 	Config(ctx context.Context, org int64) (Config, error)
+	// PutConfig saves c if its Version is still current, else returns ErrConflict.
 	PutConfig(ctx context.Context, org int64, c Config) error
-	// MarkSeen records key and reports whether it was new, or older than expireBefore.
-	MarkSeen(ctx context.Context, key string, now, expireBefore time.Time) (bool, error)
+	// Open atomically records keys[i] for in.Alerts[i] and creates the incident
+	// with the alerts that are new, or older than expireBefore.
+	Open(ctx context.Context, in Incident, keys []string, now, expireBefore time.Time) (bool, error)
 	Forget(ctx context.Context, key string) error
-	Create(ctx context.Context, in Incident) error
 	// Update saves in if its Version is still current.
 	Update(ctx context.Context, in Incident) error
 	Get(ctx context.Context, org int64, id string) (Incident, error)

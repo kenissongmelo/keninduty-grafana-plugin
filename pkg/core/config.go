@@ -10,6 +10,9 @@ type Person struct {
 	Language string `json:"language"`
 }
 
+// MaxRotationHours is one year.
+const MaxRotationHours = 24 * 366
+
 // Team receives the alerts whose "team" label matches Name. Members are on
 // call in rotation; unanswered calls escalate to the next one.
 type Team struct {
@@ -28,7 +31,7 @@ func (t Team) OnCall(now time.Time, offset int) string {
 		return ""
 	}
 	shift := 0
-	if t.RotationHours > 0 {
+	if t.RotationHours > 0 && t.RotationHours <= MaxRotationHours {
 		period := time.Duration(t.RotationHours) * time.Hour
 		d := now.Sub(t.RotationStart)
 		shift = int(d / period)
@@ -39,11 +42,11 @@ func (t Team) OnCall(now time.Time, offset int) string {
 	return t.Members[((shift+offset)%n+n)%n]
 }
 
-func (t Team) attempts() int {
+func (t Team) attempts(chain int) int {
 	if t.MaxAttempts > 0 {
 		return t.MaxAttempts
 	}
-	return len(t.Members)
+	return chain
 }
 
 func (t Team) retry() time.Duration {
@@ -55,8 +58,9 @@ func (t Team) retry() time.Duration {
 
 // Config is what one organization configures in the panel.
 type Config struct {
-	People []Person `json:"people"`
-	Teams  []Team   `json:"teams"`
+	Version int64    `json:"version"`
+	People  []Person `json:"people"`
+	Teams   []Team   `json:"teams"`
 }
 
 // Team finds a team by name.

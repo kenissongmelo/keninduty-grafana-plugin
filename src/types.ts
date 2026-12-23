@@ -15,6 +15,7 @@ export interface Team {
 }
 
 export interface Config {
+  version: number;
   people: Person[] | null;
   teams: Team[] | null;
 }
@@ -36,6 +37,7 @@ export interface Status {
   voiceProvider: string;
   pressOne: boolean;
   sources: string[];
+  hmac: boolean;
 }
 
 export const LANGUAGES = ['pt-BR', 'en-US', 'es-ES'];

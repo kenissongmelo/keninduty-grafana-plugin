@@ -59,3 +59,18 @@ func TestTwiMLAudioAndGather(t *testing.T) {
 		}
 	}
 }
+
+func TestSpokenTextIsBoundedForEveryProvider(t *testing.T) {
+	a := alert
+	a.Summary = strings.Repeat("x", 9000)
+	if n := len([]rune(Render("en-US", []core.Alert{a}))); n > 600 {
+		t.Fatal(n)
+	}
+}
+
+func TestTwiMLStaysUnderTwilioLimit(t *testing.T) {
+	out, err := TwiML(Call{Lang: "pt-BR", Text: strings.Repeat("<&", 600), AckURL: "https://x.twil.io/ack?incident=abc"})
+	if err != nil || len(out) > 4000 {
+		t.Fatal(len(out), err)
+	}
+}

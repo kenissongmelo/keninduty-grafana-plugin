@@ -16,6 +16,11 @@ const (
 	// Alerts without a start time are deduplicated for this long.
 	dedupeWindow = time.Hour
 	callTimeout  = 10 * time.Minute
+	// Voice and call each get a bounded time, well under staleClaim.
+	voiceTimeout = 20 * time.Second
+	dialTimeout  = 30 * time.Second
+	// Calls that fail without ringing are retried this many times.
+	maxErrors = 5
 )
 
 // Options configures an Engine.
@@ -33,6 +38,7 @@ type Options struct {
 	AckURL string
 	Acks   AckChecker
 	Now    func() time.Time
+	Warn   func(msg string, err error)
 }
 
 // Engine turns alerts into incidents and incidents into calls.
@@ -46,6 +52,9 @@ type Engine struct {
 func NewEngine(store Store, calls CallProvider, o Options) *Engine {
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.Warn == nil {
+		o.Warn = func(string, error) {}
 	}
 	return &Engine{store: store, calls: calls, o: o}
 }
@@ -67,27 +76,15 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 	byTeam := map[string][]Alert{}
 	var teams []string
 	for _, a := range alerts {
-		key := fmt.Sprintf("%d|%s", org, a.Key())
 		if a.Status == Resolved {
 			if err := e.resolve(ctx, org, a); err != nil {
 				return err
 			}
 			if a.StartsAt.IsZero() {
-				if err := e.store.Forget(ctx, key); err != nil {
+				if err := e.store.Forget(ctx, seenKey(org, a)); err != nil {
 					return err
 				}
 			}
-			continue
-		}
-		var expire time.Time
-		if a.StartsAt.IsZero() {
-			expire = now.Add(-dedupeWindow)
-		}
-		fresh, err := e.store.MarkSeen(ctx, key, now, expire)
-		if err != nil {
-			return err
-		}
-		if !fresh {
 			continue
 		}
 		if _, ok := byTeam[a.Team]; !ok {
@@ -98,19 +95,31 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 	for _, team := range teams {
 		in := Incident{ID: newID(), OrgID: org, Team: team, Alerts: byTeam[team], State: StatePending, CreatedAt: now, NextAt: now}
 		in.log(now, "received")
-		if t, ok := cfg.Team(team); !ok || len(t.Members) == 0 {
+		if t, ok := cfg.Team(team); ok {
+			for i := range t.Members {
+				in.Chain = append(in.Chain, t.OnCall(now, i))
+			}
+		}
+		if len(in.Chain) == 0 {
 			in.State, in.Reason = StateNoRoute, "no team with members matches this alert"
 			in.log(now, in.Reason)
 		}
-		if err := e.store.Create(ctx, in); err != nil {
-			for _, a := range in.Alerts {
-				_ = e.store.Forget(ctx, fmt.Sprintf("%d|%s", org, a.Key()))
+		keys := make([]string, len(in.Alerts))
+		var expire time.Time
+		for i, a := range in.Alerts {
+			keys[i] = seenKey(org, a)
+			if a.StartsAt.IsZero() {
+				expire = now.Add(-dedupeWindow)
 			}
+		}
+		if _, err := e.store.Open(ctx, in, keys, now, expire); err != nil {
 			return err
 		}
 	}
 	return nil
 }
+
+func seenKey(org int64, a Alert) string { return fmt.Sprintf("%d|%s", org, a.Key()) }
 
 func (in *Incident) log(at time.Time, text string) {
 	in.Events = append(in.Events, Event{At: at, Text: text})
@@ -142,7 +151,10 @@ func (e *Engine) resolve(ctx context.Context, org int64, a Alert) error {
 	if err != nil {
 		return err
 	}
-	matches := func(x Alert) bool { return x.Key() == a.Key() }
+	// A newer firing replaces older ones that never sent their own resolve.
+	matches := func(x Alert) bool {
+		return x.Source == a.Source && x.Team == a.Team && x.Fingerprint == a.Fingerprint && !x.StartsAt.After(a.StartsAt)
+	}
 	for _, found := range list {
 		if found.State == StateResolved {
 			continue
@@ -209,12 +221,27 @@ func (e *Engine) failAttempt(in *Incident, team Team, reason string) {
 	now := e.o.Now()
 	in.Reason, in.CallSID = reason, ""
 	in.log(now, reason)
-	if in.Attempts < team.attempts() {
+	if in.Attempts < team.attempts(len(in.Chain)) {
 		in.State, in.NextAt = StatePending, now.Add(team.retry())
 		return
 	}
 	in.State = StateFailed
 	in.log(now, "no more attempts")
+}
+
+// failDial handles a call that never rang: the same person is tried again.
+func (e *Engine) failDial(in *Incident, team Team, reason string) {
+	now := e.o.Now()
+	in.Errors++
+	in.Attempts--
+	in.Reason, in.CallSID = reason, ""
+	in.log(now, reason)
+	if in.Errors < maxErrors {
+		in.State, in.NextAt = StatePending, now.Add(team.retry()*time.Duration(in.Errors))
+		return
+	}
+	in.State = StateFailed
+	in.log(now, "giving up after repeated errors")
 }
 
 func (e *Engine) allowed(phone string) bool {
@@ -255,9 +282,12 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 	if err != nil || !claimed {
 		return err
 	}
+	// Once claimed, the outcome is saved even if the plugin is shutting down.
+	ctx = context.WithoutCancel(ctx)
 	finish := func(fn func(*Incident)) error {
 		_, _, err := e.mutate(ctx, org, id, func(x *Incident) bool {
-			if x.State != StateCalling { // acked or resolved meanwhile
+			// acked, resolved or claimed again meanwhile
+			if x.State != StateCalling || !x.ClaimedAt.Equal(now) {
 				return false
 			}
 			fn(x)
@@ -273,12 +303,15 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 	}
 
 	team, _ := cfg.Team(in.Team)
-	person, ok := cfg.Person(team.OnCall(now, in.Attempts-1))
+	if len(in.Chain) == 0 {
+		return stop(StateNoRoute, "no one to call")
+	}
+	person, ok := cfg.Person(in.Chain[(in.Attempts-1)%len(in.Chain)])
 	if !ok || person.Phone == "" {
 		return finish(func(x *Incident) { e.failAttempt(x, team, "on-call person has no phone") })
 	}
 	if !e.allowed(person.Phone) {
-		return stop(StateFailed, "phone prefix not allowed: "+Mask(person.Phone))
+		return finish(func(x *Incident) { e.failAttempt(x, team, "phone prefix not allowed: "+Mask(person.Phone)) })
 	}
 	lang := person.Language
 	if lang == "" {
@@ -303,9 +336,11 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 	}
 	audio := ""
 	if e.o.Speak != nil {
-		if audio, err = e.o.Speak(ctx, lang, text); err != nil {
+		voiceCtx, cancel := context.WithTimeout(ctx, voiceTimeout)
+		if audio, err = e.o.Speak(voiceCtx, lang, text); err != nil {
 			audio = ""
 		}
+		cancel()
 	}
 	ackURL := ""
 	if e.o.AckURL != "" && e.o.Acks != nil {
@@ -319,9 +354,15 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	sid, err := e.calls.Call(ctx, person.Phone, twiml)
+	current, err := e.store.Get(ctx, org, id)
+	if err != nil || current.State != StateCalling || !current.ClaimedAt.Equal(now) {
+		return err
+	}
+	dialCtx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	sid, err := e.calls.Call(dialCtx, person.Phone, twiml)
 	if err != nil {
-		return finish(func(x *Incident) { e.failAttempt(x, team, err.Error()) })
+		return finish(func(x *Incident) { e.failDial(x, team, err.Error()) })
 	}
 	return finish(func(x *Incident) {
 		x.CallSID = sid
@@ -351,12 +392,13 @@ func (e *Engine) poll(ctx context.Context, in Incident) error {
 		if now.Sub(in.ClaimedAt) < staleClaim {
 			return nil
 		}
-		return settle(func(x *Incident) { e.failAttempt(x, team, "call was interrupted") })
+		return settle(func(x *Incident) { e.failDial(x, team, "call was interrupted") })
 	}
 	if e.o.Acks != nil && e.o.AckURL != "" {
+		// An outage here must not block escalation: go on to the call status.
 		ok, err := e.o.Acks.Acked(ctx, in.ID)
 		if err != nil {
-			return err
+			e.o.Warn("cannot read key presses", err)
 		}
 		if ok {
 			return e.Ack(ctx, org, in.ID, "phone keypad")
