@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { PluginPage } from '@grafana/runtime';
-import { Alert, Button, Combobox, Field, Input, MultiCombobox, Stack, Tab, TabsBar } from '@grafana/ui';
+import { Alert, Button, Combobox, Field, Input, MultiCombobox, Stack, Tab, TabsBar, Pagination } from '@grafana/ui';
 import { api, errorText } from '../api';
 import { Panel } from '../components/ui';
+import { pageOf } from '../teams';
 import { Config, LANGUAGES, Person, Team } from '../types';
 import { LoadError, useLoad } from './shared';
 
@@ -31,6 +32,7 @@ function Editor({ initial }: { initial: Config }) {
   const [tab, setTab] = useState<'teams' | 'people'>('teams');
   const [personSearch, setPersonSearch] = useState('');
   const [teamSearch, setTeamSearch] = useState('');
+  const [teamPage, setTeamPage] = useState(1);
   const [message, setMessage] = useState<{ text: string; severity: 'success' | 'error' }>();
 
   const run = async (action: () => Promise<string>) => {
@@ -53,6 +55,15 @@ function Editor({ initial }: { initial: Config }) {
   const person = (i: number, patch: Partial<Person>) =>
     setPeople(people.map((p, n) => (n === i ? { ...p, ...patch } : p)));
   const team = (i: number, patch: Partial<Team>) => setTeams(teams.map((t, n) => (n === i ? { ...t, ...patch } : t)));
+
+  // An unnamed team is one being typed: it stays visible.
+  const paged = pageOf(
+    teams
+      .map((t, i) => ({ t, i }))
+      .filter(({ t }) => !t.name || t.name.toLowerCase().includes(teamSearch.toLowerCase())),
+    teamPage,
+    10
+  );
 
   return (
     <>
@@ -130,12 +141,15 @@ function Editor({ initial }: { initial: Config }) {
               width={32}
               placeholder="Find a team"
               value={teamSearch}
-              onChange={(e) => setTeamSearch(e.currentTarget.value)}
+              onChange={(e) => {
+                setTeamSearch(e.currentTarget.value);
+                setTeamPage(1);
+              }}
             />
           }
         >
-          {teams.map((t, i) => (
-            <div key={i} hidden={!!t.name && !t.name.toLowerCase().includes(teamSearch.toLowerCase())}>
+          {paged.items.map(({ t, i }) => (
+            <div key={i}>
               <Stack direction="row" alignItems="flex-end" wrap="wrap">
                 <Field label="Team" description='Matches the "team" alert label'>
                   <Input value={t.name} onChange={(e) => team(i, { name: e.currentTarget.value })} />
@@ -195,10 +209,15 @@ function Editor({ initial }: { initial: Config }) {
               </Stack>
             </div>
           ))}
+          {paged.pages > 1 && (
+            <Pagination currentPage={paged.page} numberOfPages={paged.pages} onNavigate={setTeamPage} />
+          )}
           <Button
             variant="secondary"
             icon="plus"
-            onClick={() =>
+            onClick={() => {
+              setTeamSearch('');
+              setTeamPage(Number.MAX_SAFE_INTEGER);
               setTeams([
                 ...teams,
                 {
@@ -209,8 +228,8 @@ function Editor({ initial }: { initial: Config }) {
                   maxAttempts: 0,
                   retrySeconds: 30,
                 },
-              ])
-            }
+              ]);
+            }}
           >
             Add team
           </Button>

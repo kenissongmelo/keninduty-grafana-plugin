@@ -3,17 +3,23 @@ import { Incident } from './types';
 export interface Filters {
   days: number;
   state: string;
-  team: string;
+  teams: string[];
   severity: string;
   source: string;
   q: string;
 }
 
-export const NO_FILTERS: Filters = { days: 14, state: '', team: '', severity: '', source: '', q: '' };
+export const NO_FILTERS: Filters = { days: 14, state: '', teams: [], severity: '', source: '', q: '' };
 
 export function queryString(f: Filters, page: number, pageSize: number, tz: string) {
   const params = new URLSearchParams();
-  Object.entries({ ...f, page, pageSize, tz }).forEach(([k, v]) => v !== '' && params.set(k, String(v)));
+  Object.entries({ ...f, page, pageSize, tz }).forEach(([k, v]) => {
+    if (Array.isArray(v)) {
+      v.forEach((team) => params.append('team', team));
+    } else if (v !== '') {
+      params.set(k, String(v));
+    }
+  });
   return params.toString();
 }
 

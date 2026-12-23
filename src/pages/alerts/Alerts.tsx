@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { config as grafana, getBackendSrv } from '@grafana/runtime';
 import { Alert, Badge, Combobox, Input, Pagination } from '@grafana/ui';
+import { inTeams } from '../../teams';
 import { api, errorText } from '../../api';
 import { Panel } from '../../components/ui';
 import { catalog, choiceFor, setRule } from '../../rules';
@@ -21,7 +22,7 @@ const loadGrafana = () =>
     .then((r) => (r.data?.groups ?? []).flatMap((g) => g.rules ?? []).filter((x) => x.type !== 'recording'));
 
 /** Every alert, with one choice each: who is called, or nobody. */
-export default function Alerts() {
+export default function Alerts({ selected }: { selected: string[] }) {
   const seen = useLoad(loadSeen, 30000);
   const rulesOfGrafana = useLoad(loadGrafana);
   const settings = useLoad(loadConfig);
@@ -48,9 +49,12 @@ export default function Alerts() {
     ...(config?.teams ?? []).map((t) => ({ value: `team:${t.name}`, label: `Call team ${t.name}` })),
   ];
   const catchAll = config ? choiceFor(config.rules, '') : 'default';
-  const list = catalog(seen.data?.alerts ?? [], rulesOfGrafana.data ?? []).filter((a) =>
-    `${a.alert} ${a.team} ${a.severity}`.toLowerCase().includes(search.toLowerCase())
-  );
+  const list = catalog(seen.data?.alerts ?? [], rulesOfGrafana.data ?? []).filter((a) => {
+    // An alert belongs to the team it is routed to, or else to its label.
+    const own = config ? choiceFor(config.rules, a.alert) : 'default';
+    const team = own.startsWith('team:') ? own.slice(5) : a.team;
+    return inTeams(selected, team) && `${a.alert} ${a.team} ${a.severity}`.toLowerCase().includes(search.toLowerCase());
+  });
 
   /** What happens to an alert today. */
   const outcome = (alert: string, team: string) => {

@@ -24,7 +24,7 @@ func TestHistoryFiltersAndPages(t *testing.T) {
 		return h
 	}
 	for q, want := range map[string]int{
-		"": 3, "?team=db": 1, "?severity=warning": 2, "?state=no_route": 2, "?q=cpu": 1, "?source=grafana": 3, "?source=zabbix": 0,
+		"": 3, "?team=db": 1, "?team=db&team=api": 2, "?severity=warning": 2, "?state=no_route": 2, "?q=cpu": 1, "?source=grafana": 3, "?source=zabbix": 0,
 	} {
 		if got := query(q).Total; got != want {
 			t.Errorf("%q: %d want %d", q, got, want)

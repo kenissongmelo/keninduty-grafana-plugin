@@ -44,8 +44,8 @@ func number(v string, fallback, low, high int) int {
 	return max(low, min(n, high))
 }
 
-func matches(in core.Incident, state, team, severity, source, text string) bool {
-	if state != "" && in.State != state || team != "" && in.Team != team {
+func matches(in core.Incident, state string, only []string, severity, source, text string) bool {
+	if state != "" && in.State != state || len(only) > 0 && !slices.Contains(only, in.Team) {
 		return false
 	}
 	found := text == "" || strings.Contains(strings.ToLower(in.Team+" "+in.Reason), text)
@@ -119,7 +119,7 @@ func (a *App) incidents(w http.ResponseWriter, r *http.Request, org int64) {
 		for _, alert := range in.Alerts {
 			sources[alert.Source], severities[alert.Severity] = true, true
 		}
-		if matches(in, q.Get("state"), q.Get("team"), q.Get("severity"), q.Get("source"), text) {
+		if matches(in, q.Get("state"), q["team"], q.Get("severity"), q.Get("source"), text) {
 			list = append(list, in)
 		}
 	}

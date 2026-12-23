@@ -1,31 +1,23 @@
 import React, { useState } from 'react';
-import { Badge, Button, Input, Stack } from '@grafana/ui';
+import { Badge, Button, Pagination, Stack } from '@grafana/ui';
 import { Panel, Who } from '../../components/ui';
+import { pageOf } from '../../teams';
 import { LoadError } from '../shared';
 import { addDays, useSchedules } from './schedules';
 
 /** Every team side by side for seven days, each with its own escalation order. */
 export default function Week({ teams }: { teams: string[] }) {
   const [first, setFirst] = useState(() => addDays(new Date(), 0));
-  const [search, setSearch] = useState('');
-  const { data, error } = useSchedules(teams, first, 7);
-  const shown = (data ?? []).filter((t) =>
-    `${t.team} ${t.days.flatMap((d) => d.segments.flatMap((x) => x.chain)).join(' ')}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  const [wanted, setPage] = useState(1);
+  const { items, page, pages } = pageOf(teams, wanted, 15);
+  const { data, error } = useSchedules(items, first, 7);
+  const shown = data ?? [];
 
   return (
     <Panel
-      title={`Next 7 days, ${shown.length} of ${teams.length} teams`}
+      title={`7 days, ${teams.length} teams`}
       extra={
         <Stack direction="row" alignItems="center">
-          <Input
-            width={28}
-            placeholder="Find team or person"
-            value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
-          />
           <Button
             variant="secondary"
             icon="angle-left"
@@ -79,6 +71,7 @@ export default function Week({ teams }: { teams: string[] }) {
           </tbody>
         </table>
       </div>
+      {pages > 1 && <Pagination currentPage={page} numberOfPages={pages} onNavigate={setPage} />}
       <p>Hover a name to see the full escalation order. Blue is a stand-by period, green is the team rotation.</p>
     </Panel>
   );

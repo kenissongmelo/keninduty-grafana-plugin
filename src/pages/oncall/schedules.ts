@@ -16,12 +16,15 @@ export function useSchedules(teams: string[], first: Date, days: number) {
   const load = useCallback(
     () =>
       Promise.all(
-        names.split('\n').map(async (team) => ({
-          team,
-          days: await api.get<ScheduleDay[]>(
-            `/schedule?${new URLSearchParams({ team, tz: TZ, from, days: String(days) })}`
-          ),
-        }))
+        names
+          .split('\n')
+          .filter(Boolean)
+          .map(async (team) => ({
+            team,
+            days: await api.get<ScheduleDay[]>(
+              `/schedule?${new URLSearchParams({ team, tz: TZ, from, days: String(days) })}`
+            ),
+          }))
       ),
     [names, from, days]
   );

@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Badge, Button, Combobox, Input, Stack } from '@grafana/ui';
+import { byPerson, inTeams } from '../../teams';
 import { api } from '../../api';
 import { Grid, Panel, Stat, Who } from '../../components/ui';
 import { writeCsv } from '../../sheet';
@@ -9,13 +10,15 @@ import { LoadError, useLoad } from '../shared';
 const ANSWERED = ['answered', 'acknowledged'];
 
 /** Who was called, when, for what and how it ended. */
-export default function CallOuts() {
+export default function CallOuts({ selected }: { selected: string[] }) {
   const [days, setDays] = useState(30);
   const [search, setSearch] = useState('');
   const load = useCallback(() => api.get<Activations>(`/activations?days=${days}`), [days]);
   const { data, error } = useLoad(load, 10000);
-  const calls = (data?.calls ?? []).filter((c) =>
-    `${c.person} ${c.team} ${c.alert} ${c.result}`.toLowerCase().includes(search.toLowerCase())
+  const calls = (data?.calls ?? []).filter(
+    (c) =>
+      inTeams(selected, c.team) &&
+      `${c.person} ${c.team} ${c.alert} ${c.result}`.toLowerCase().includes(search.toLowerCase())
   );
 
   const download = () => {
@@ -53,7 +56,7 @@ export default function CallOuts() {
             </tr>
           </thead>
           <tbody>
-            {(data?.people ?? []).map((p) => (
+            {byPerson((data?.calls ?? []).filter((c) => inTeams(selected, c.team))).map((p) => (
               <tr key={p.person}>
                 <td>
                   <Who name={p.person} />

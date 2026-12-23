@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { PluginPage } from '@grafana/runtime';
 import {
   Alert,
@@ -14,6 +14,8 @@ import {
   Tab,
   TabsBar,
 } from '@grafana/ui';
+import { TeamFilter, useTeamFilter } from '../components/TeamFilter';
+import { inTeams } from '../teams';
 import { api, PLUGIN_ID } from '../api';
 import { Hero } from '../components/Hero';
 import { OnCallCards } from '../components/OnCallCards';
@@ -53,7 +55,9 @@ const loadOnCall = () => api.get<Array<{ team: string; chain: string[] }>>('/onc
 const to = (page: string) => `/a/${PLUGIN_ID}/${page}`;
 
 export default function Incidents() {
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [others, setFilters] = useState<Filters>(NO_FILTERS);
+  const [selected, setSelected] = useTeamFilter();
+  const filters = useMemo(() => ({ ...others, teams: selected }), [others, selected]);
   const [page, setPage] = useState(1);
   const load = useCallback(
     () => api.get<History>(`/incidents?${queryString(filters, page, PAGE_SIZE, TZ)}`),
@@ -68,7 +72,11 @@ export default function Incidents() {
 
   const ack = (id: string) => api.post(`/incidents/${id}/ack`).then(reload);
   const filter = (patch: Partial<Filters>) => {
-    setFilters({ ...filters, ...patch });
+    setFilters({ ...others, ...patch });
+    setPage(1);
+  };
+  const follow = (teams: string[]) => {
+    setSelected(teams);
     setPage(1);
   };
   const download = async () => {
@@ -81,10 +89,12 @@ export default function Incidents() {
   };
   const shown = data?.items ?? [];
   const stats = data?.stats;
-  const filtered = queryString(filters, 1, 1, '') !== queryString(NO_FILTERS, 1, 1, '');
-  const teams = (onCall.data ?? []).filter((t) =>
-    `${t.team} ${t.chain.join(' ')}`.toLowerCase().includes(teamSearch.toLowerCase())
+  const filtered = queryString(others, 1, 1, '') !== queryString(NO_FILTERS, 1, 1, '');
+  const teams = (onCall.data ?? []).filter(
+    (t) =>
+      inTeams(selected, t.team) && `${t.team} ${t.chain.join(' ')}`.toLowerCase().includes(teamSearch.toLowerCase())
   );
+  const allTeams = [...new Set([...(onCall.data ?? []).map((t) => t.team), ...(data?.teams ?? [])])].filter(Boolean);
 
   return (
     <PluginPage>
@@ -103,8 +113,11 @@ export default function Incidents() {
         <Tab label="Alerts and routing" active={tab === 'alerts'} onChangeTab={() => setTab('alerts')} />
         <Tab label="Call-outs" active={tab === 'calls'} onChangeTab={() => setTab('calls')} />
       </TabsBar>
-      {tab === 'alerts' && <Alerts />}
-      {tab === 'calls' && <CallOuts />}
+      <div style={{ margin: '12px 0' }}>
+        <TeamFilter teams={allTeams} selected={selected} onChange={follow} />
+      </div>
+      {tab === 'alerts' && <Alerts selected={selected} />}
+      {tab === 'calls' && <CallOuts selected={selected} />}
       <div hidden={tab !== 'history'}>
         <LoadError error={error} />
         {status.data && !status.data.dryRun && !status.data.twilioConfigured && (
@@ -113,12 +126,7 @@ export default function Incidents() {
         <Panel>
           <Stack direction="row" wrap="wrap" alignItems="center">
             <Combobox width={18} options={PERIODS} value={filters.days} onChange={(o) => filter({ days: o.value })} />
-            <Combobox
-              width={22}
-              options={all('All teams', data?.teams)}
-              value={filters.team}
-              onChange={(o) => filter({ team: o.value })}
-            />
+
             <Combobox
               width={20}
               options={[
@@ -188,7 +196,10 @@ export default function Incidents() {
             }
           >
             {teams.length ? (
-              <OnCallCards teams={teams} />
+              <>
+                <OnCallCards teams={teams.slice(0, 12)} />
+                {teams.length > 12 && <p>{teams.length - 12} more. Filter the teams above to see them.</p>}
+              </>
             ) : (
               <p>{teamSearch ? 'No match' : 'No teams yet. Add people and a team to start routing alerts.'}</p>
             )}

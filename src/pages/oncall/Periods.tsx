@@ -15,14 +15,14 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const EMPTY = { kind: 'oncall' as ShiftKind, team: '', people: [] as string[], start: '', end: '', note: '' };
 
 interface Props {
+  shown: (team: string) => boolean;
   config: FullConfig;
   canEdit: boolean;
   save: (shifts: Shift[]) => Promise<boolean>;
 }
 
-export default function Periods({ config, canEdit, save }: Props) {
+export default function Periods({ config, shown, canEdit, save }: Props) {
   const [form, setForm] = useState(EMPTY);
-  const [team, setTeam] = useState('');
   const [past, setPast] = useState(false);
   const set = (patch: Partial<typeof EMPTY>) => setForm({ ...form, ...patch });
   const name = (id: string) => config.people.find((p) => p.id === id)?.name ?? '';
@@ -54,8 +54,8 @@ export default function Periods({ config, canEdit, save }: Props) {
   };
 
   const now = new Date().toISOString();
-  const shown = config.shifts
-    .filter((x) => (past || new Date(x.end).toISOString() > now) && (!team || !x.team || x.team === team))
+  const listed = config.shifts
+    .filter((x) => (past || new Date(x.end).toISOString() > now) && shown(x.team))
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start) || a.order - b.order);
 
   return (
@@ -107,21 +107,15 @@ export default function Periods({ config, canEdit, save }: Props) {
         </Panel>
       )}
       <Panel
-        title={`Scheduled periods (${shown.length})`}
+        title={`Scheduled periods (${listed.length})`}
         extra={
           <Stack direction="row" alignItems="center">
-            <Combobox
-              width={24}
-              options={[{ label: 'All teams', value: '' }, ...teamOptions]}
-              value={team}
-              onChange={(o) => setTeam(o.value)}
-            />
             <span>Show past</span>
             <Switch value={past} onChange={() => setPast(!past)} />
           </Stack>
         }
       >
-        {shown.length === 0 ? (
+        {listed.length === 0 ? (
           <p>Nothing scheduled. Without periods, each team follows its member rotation.</p>
         ) : (
           <table className="filter-table">
@@ -138,7 +132,7 @@ export default function Periods({ config, canEdit, save }: Props) {
               </tr>
             </thead>
             <tbody>
-              {shown.map((x) => (
+              {listed.map((x) => (
                 <tr key={x.id}>
                   <td>
                     <Badge color={COLORS[x.kind]} text={NAMES[x.kind]} />

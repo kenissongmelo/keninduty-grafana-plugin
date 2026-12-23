@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
-import { Badge, Button, Input, Stack, useStyles2 } from '@grafana/ui';
+import { Badge, Button, Input, Pagination, Stack, useStyles2 } from '@grafana/ui';
 import { Panel, Who } from '../../components/ui';
 import { hourly } from '../../hours';
+import { pageOf } from '../../teams';
 import { LoadError } from '../shared';
 import { addDays, isoDay, useSchedules } from './schedules';
 
@@ -11,13 +12,15 @@ import { addDays, isoDay, useSchedules } from './schedules';
 export default function Day({ teams }: { teams: string[] }) {
   const s = useStyles2(styles);
   const [day, setDay] = useState(() => new Date());
-  const [search, setSearch] = useState('');
-  const { data, error } = useSchedules(teams, day, 1);
-  const shown = (data ?? [])
-    .map((t) => ({ team: t.team, hours: hourly(t.days[0]?.segments ?? []), segments: t.days[0]?.segments ?? [] }))
-    .filter((t) =>
-      `${t.team} ${t.segments.flatMap((x) => x.chain).join(' ')}`.toLowerCase().includes(search.toLowerCase())
-    );
+  const [wanted, setPage] = useState(1);
+  // Only the teams on screen are loaded: there may be hundreds.
+  const { items, page, pages } = pageOf(teams, wanted, 6);
+  const { data, error } = useSchedules(items, day, 1);
+  const shown = (data ?? []).map((t) => ({
+    team: t.team,
+    hours: hourly(t.days[0]?.segments ?? []),
+    segments: t.days[0]?.segments ?? [],
+  }));
   const currentHour = isoDay(day) === isoDay(new Date()) ? new Date().getHours() : -1;
 
   return (
@@ -25,12 +28,6 @@ export default function Day({ teams }: { teams: string[] }) {
       title={day.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       extra={
         <Stack direction="row" alignItems="center">
-          <Input
-            width={28}
-            placeholder="Find team or person"
-            value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
-          />
           <Input
             type="date"
             width={20}
@@ -90,6 +87,7 @@ export default function Day({ teams }: { teams: string[] }) {
           </tbody>
         </table>
       </div>
+      {pages > 1 && <Pagination currentPage={page} numberOfPages={pages} onNavigate={setPage} />}
     </Panel>
   );
 }

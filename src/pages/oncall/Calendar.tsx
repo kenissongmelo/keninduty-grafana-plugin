@@ -16,7 +16,9 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d
 
 export default function Calendar({ teams, version }: { teams: string[]; version: number }) {
   const s = useStyles2(styles);
-  const [team, setTeam] = useState(teams[0] ?? '');
+  const [picked, setTeam] = useState(teams[0] ?? '');
+  // The filter above may have removed the team that was picked.
+  const team = teams.includes(picked) ? picked : (teams[0] ?? '');
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   // 0 means the whole month; otherwise that many days, hour by hour
   const [span, setSpan] = useState(7);

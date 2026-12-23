@@ -3,8 +3,8 @@ import { Incident } from './types';
 
 describe('queryString', () => {
   it('sends only the filters that are set', () => {
-    expect(queryString({ ...NO_FILTERS, team: 'a b' }, 2, 25, 'UTC')).toBe(
-      'days=14&team=a+b&page=2&pageSize=25&tz=UTC'
+    expect(queryString({ ...NO_FILTERS, teams: ['a b', 'db'] }, 2, 25, 'UTC')).toBe(
+      'days=14&team=a+b&team=db&page=2&pageSize=25&tz=UTC'
     );
   });
 });

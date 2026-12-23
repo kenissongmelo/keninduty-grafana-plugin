@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { config as grafana, PluginPage } from '@grafana/runtime';
-import { Alert, EmptyState, LinkButton, Tab, TabsBar } from '@grafana/ui';
+import { Alert, EmptyState, Input, LinkButton, Stack, Tab, TabsBar } from '@grafana/ui';
+import { TeamFilter, useTeamFilter } from '../components/TeamFilter';
+import { findTeams, inTeams } from '../teams';
 import { api, errorText, PLUGIN_ID } from '../api';
 import { Config, full, FullConfig } from '../types';
 import Calendar from './oncall/Calendar';
@@ -16,6 +18,8 @@ export default function OnCall() {
   const { data, error, reload } = useLoad(load);
   const [tab, setTab] = useState<'day' | 'week' | 'calendar' | 'periods' | 'sheets'>('day');
   const [failure, setFailure] = useState('');
+  const [selected, setSelected] = useTeamFilter();
+  const [search, setSearch] = useState('');
   // The server enforces permissions; this only hides what would be refused.
   const canEdit = grafana.bootData.user.orgRole !== 'Viewer';
 
@@ -31,6 +35,12 @@ export default function OnCall() {
       return false;
     }
   };
+
+  const names = data?.teams.map((t) => t.name) ?? [];
+  const members = Object.fromEntries(
+    (data?.teams ?? []).map((t) => [t.name, t.members.map((id) => data?.people.find((p) => p.id === id)?.name ?? id)])
+  );
+  const found = findTeams(members, selected, search);
 
   return (
     <PluginPage>
@@ -55,13 +65,28 @@ export default function OnCall() {
             />
             {canEdit && <Tab label="Import / export" active={tab === 'sheets'} onChangeTab={() => setTab('sheets')} />}
           </TabsBar>
-          {tab === 'day' && data.teams.length > 0 && <Day teams={data.teams.map((t) => t.name)} />}
-          {tab === 'week' && data.teams.length > 0 && <Week teams={data.teams.map((t) => t.name)} />}
-          {tab === 'calendar' && data.teams.length > 0 && (
-            <Calendar teams={data.teams.map((t) => t.name)} version={data.version} />
+          {tab !== 'sheets' && names.length > 1 && (
+            <Stack direction="row" wrap="wrap">
+              <TeamFilter teams={names} selected={selected} onChange={setSelected} />
+              <Input
+                width={32}
+                placeholder="Find team or person"
+                value={search}
+                onChange={(e) => setSearch(e.currentTarget.value)}
+              />
+            </Stack>
           )}
+          {names.length > 0 && found.length === 0 && tab !== 'periods' && tab !== 'sheets' && <p>No team matches.</p>}
+          {tab === 'day' && found.length > 0 && <Day teams={found} />}
+          {tab === 'week' && found.length > 0 && <Week teams={found} />}
+          {tab === 'calendar' && found.length > 0 && <Calendar teams={found} version={data.version} />}
           {tab === 'periods' && (
-            <Periods config={data} canEdit={canEdit} save={(shifts) => save({ ...data, shifts })} />
+            <Periods
+              config={data}
+              shown={(team) => !team || (inTeams(selected, team) && (!search || found.includes(team)))}
+              canEdit={canEdit}
+              save={(shifts) => save({ ...data, shifts })}
+            />
           )}
           {tab === 'sheets' && <Sheets config={data} save={save} />}
         </>
