@@ -103,26 +103,29 @@ export default function Alerts() {
           />
         }
       >
-        <table className="filter-table">
+        {/* The choice stays visible however long the alert names are. */}
+        <table className="filter-table" style={{ tableLayout: 'fixed', width: '100%' }}>
           <thead>
             <tr>
               <th>Alert</th>
-              <th>Team label</th>
-              <th>Severity</th>
-              <th>Received (90 days)</th>
-              <th>Last</th>
-              <th>Today</th>
-              <th>When it fires</th>
+              <th style={{ width: 170 }}>Received (90 days)</th>
+              <th style={{ width: 140 }}>Today</th>
+              <th style={{ width: 290 }}>When it fires</th>
             </tr>
           </thead>
           <tbody>
             {list.slice((page - 1) * PAGE, page * PAGE).map((a) => (
               <tr key={`${a.alert}|${a.team}`}>
-                <td>{a.alert}</td>
-                <td>{a.team}</td>
-                <td>{a.severity}</td>
-                <td>{a.count || 'never'}</td>
-                <td>{a.lastAt && new Date(a.lastAt).toLocaleString()}</td>
+                <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                  <strong>{a.alert}</strong>
+                  <div style={{ opacity: 0.65, fontSize: 12 }}>
+                    {[a.team && `team: ${a.team}`, a.severity].filter(Boolean).join(' · ')}
+                  </div>
+                </td>
+                <td style={{ whiteSpace: 'normal' }}>
+                  {a.count || 'never'}
+                  <div style={{ opacity: 0.65, fontSize: 12 }}>{a.lastAt && new Date(a.lastAt).toLocaleString()}</div>
+                </td>
                 <td>{outcome(a.alert, a.team)}</td>
                 <td>
                   <Combobox
