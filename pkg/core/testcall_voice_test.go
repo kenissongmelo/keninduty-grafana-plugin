@@ -25,3 +25,14 @@ func (f *fakeCalls) lastTwiML() string {
 	}
 	return f.twiml[len(f.twiml)-1]
 }
+
+// Dry run silences alerts. Test call is asked for by hand, to check everything
+// works before dry run is turned off, so it has to ring.
+func TestTestCallRingsInDryRun(t *testing.T) {
+	r := newRig(t)
+	r.opts.DryRun = true
+	got, err := r.engine().TestCall(context.Background(), core.Person{Name: "Ana", Phone: "+5511999999999"})
+	if err != nil || !strings.HasPrefix(got, "calling Ana") || r.calls.lastTwiML() == "" {
+		t.Fatal(got, err)
+	}
+}

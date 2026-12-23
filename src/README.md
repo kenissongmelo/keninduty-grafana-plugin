@@ -18,7 +18,7 @@ Grafana 11.6 or newer. Tested on 11.6.0, 12.0.0 and 13.4.1.
 
 ## Getting started
 
-1. **Configure.** Enter your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so nothing is called yet.
+1. **Configure.** Enter your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so alerts call nobody yet. **Test call** still rings, to check your setup.
 2. **Add people and teams** in *Teams & people*. The team name must equal the `team` label of your alerts.
 3. **Connect alerting.** In *Sources*, select **Create contact point**, then use the `KeninDuty` contact point in a notification policy.
 4. **Test.** Fire a test alert and follow it in *Incidents*. When it looks right, turn dry run off.

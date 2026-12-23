@@ -3,7 +3,7 @@ import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { Badge, Button, Input, Pagination, Stack, useStyles2 } from '@grafana/ui';
 import { Panel, Who } from '../../components/ui';
-import { hourly } from '../../hours';
+import { hourly, hourSlot } from '../../hours';
 import { pageOf } from '../../teams';
 import { LoadError } from '../shared';
 import { addDays, isoDay, EditSlot, useSchedules } from './schedules';
@@ -73,7 +73,7 @@ export default function Day({ teams, version, onEdit }: { teams: string[]; versi
                       <div
                         key={x.from}
                         className={cx(onEdit && s.editable)}
-                        onClick={() => onEdit?.(t.team, isoDay(day), x)}
+                        onClick={() => onEdit?.(t.team, isoDay(day), { ...x, ...hourSlot(x, h) })}
                         title={`${x.from}–${x.to}: ${x.chain.join(' → ') || 'nobody'}`}
                       >
                         {t.hours[h].length > 1 && <small>{x.from} </small>}

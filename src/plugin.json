@@ -6,12 +6,7 @@
   "backend": true,
   "executable": "gpx_keninduty",
   "info": {
-    "keywords": [
-      "on-call",
-      "alerting",
-      "phone",
-      "twilio"
-    ],
+    "keywords": ["on-call", "alerting", "phone", "twilio"],
     "description": "Phone calls for Grafana alerts. Speaks the alert to whoever is on call, with escalation.",
     "author": {
       "name": "Kenisson Melo"
@@ -85,9 +80,7 @@
           }
         ]
       },
-      "grants": [
-        "Viewer"
-      ]
+      "grants": ["Viewer"]
     },
     {
       "role": {
@@ -108,9 +101,7 @@
           }
         ]
       },
-      "grants": [
-        "Editor"
-      ]
+      "grants": ["Editor"]
     },
     {
       "role": {
@@ -134,9 +125,7 @@
           }
         ]
       },
-      "grants": [
-        "Admin"
-      ]
+      "grants": ["Admin"]
     }
   ],
   "iam": {

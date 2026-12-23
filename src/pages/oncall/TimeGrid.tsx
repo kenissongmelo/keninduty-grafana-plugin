@@ -3,7 +3,7 @@ import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2, useTheme2 } from '@grafana/ui';
 import { personColor } from '../../components/ui';
-import { block } from '../../hours';
+import { block, hourSlot } from '../../hours';
 import { ScheduleDay } from '../../types';
 import { isoDay } from './schedules';
 
@@ -50,7 +50,11 @@ export default function TimeGrid({
                 <div
                   key={x.from}
                   className={s.block}
-                  onClick={() => onPick?.(d.day, x)}
+                  onClick={(e) => {
+                    const top = e.currentTarget.parentElement!.getBoundingClientRect().top;
+                    const h = Math.min(23, Math.max(0, Math.floor((e.clientY - top) / HOUR)));
+                    onPick?.(d.day, { ...x, ...hourSlot(x, h) });
+                  }}
                   style={{
                     ...block(x, HOUR),
                     cursor: onPick && 'pointer',

@@ -65,7 +65,7 @@ Em **Administration → Plugins → KeninDuty → Configuration** (somente Admin
 1. **Twilio:** Account SID, Auth Token e número de origem.
 2. **Allowed phone prefixes:** por exemplo `+55`. Vazio libera qualquer país.
 3. **Daily call limit:** teto de ligações por dia (padrão 50).
-4. **Dry run:** vem **ligado**. Nada é chamado enquanto estiver assim.
+4. **Dry run:** vem **ligado**. Nenhum alerta liga enquanto estiver assim; o botão **Test call** liga mesmo assim, para você validar a configuração.
 5. **Save and enable.**
 
 ## Primeiros passos

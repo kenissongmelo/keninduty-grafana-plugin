@@ -80,7 +80,7 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
     <div>
       {error && <Alert title={error} severity="error" />}
       <FieldSet label="Safety">
-        <Field label="Dry run" description="Record incidents without placing calls">
+        <Field label="Dry run" description="Alerts are recorded without calling. Test call still rings.">
           <InlineSwitch value={data.dryRun} onChange={(e) => set('dryRun', e.currentTarget.checked)} />
         </Field>
         <Field label="Daily call limit">
