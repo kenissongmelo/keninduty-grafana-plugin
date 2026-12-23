@@ -66,8 +66,6 @@ func summarize(list []core.Incident) historyStats {
 		switch in.State {
 		case core.StatePending, core.StateCalling:
 			s.Open++
-		case core.StateDelivered, core.StateAcked:
-			s.Answered++
 		case core.StateFailed, core.StateNoRoute:
 			s.Problems++
 		}
@@ -79,6 +77,8 @@ func summarize(list []core.Incident) historyStats {
 			}
 		}
 	}
+	// From the events, because a resolved incident no longer says it was answered.
+	s.Answered = answered
 	if answered > 0 {
 		s.SecondsToAnswer = int(total.Seconds()) / answered
 	}
