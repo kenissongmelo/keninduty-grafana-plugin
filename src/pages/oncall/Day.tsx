@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { Badge, Button, Input, Stack, useStyles2 } from '@grafana/ui';
-import { Panel } from '../../components/ui';
+import { Panel, Who } from '../../components/ui';
 import { hourly } from '../../hours';
 import { LoadError } from '../shared';
 import { addDays, isoDay, useSchedules } from './schedules';
@@ -76,7 +76,7 @@ export default function Day({ teams }: { teams: string[] }) {
                       <div key={x.from} title={`${x.from}–${x.to}: ${x.chain.join(' → ') || 'nobody'}`}>
                         {t.hours[h].length > 1 && <small>{x.from} </small>}
                         {x.chain.length ? (
-                          <Badge color={x.source === 'schedule' ? 'blue' : 'green'} text={x.chain[0]} />
+                          <Who name={x.chain[0]} size={22} note={x.source === 'schedule' ? 'stand-by' : undefined} />
                         ) : (
                           <Badge color="red" text="No coverage" />
                         )}

@@ -15,6 +15,8 @@ import {
   TabsBar,
 } from '@grafana/ui';
 import { api, PLUGIN_ID } from '../api';
+import { Hero } from '../components/Hero';
+import { OnCallCards } from '../components/OnCallCards';
 import { DayBars, Grid, Panel, Stat } from '../components/ui';
 import { Filters, NO_FILTERS, queryString, toCsv } from '../history';
 import { History, Status } from '../types';
@@ -84,21 +86,18 @@ export default function Incidents() {
     `${t.team} ${t.chain.join(' ')}`.toLowerCase().includes(teamSearch.toLowerCase())
   );
 
-  const mode = status.data && (
-    <Stack direction="row">
-      {status.data.dryRun ? (
-        <Badge text="Dry run: no calls are placed" color="orange" icon="exclamation-triangle" />
-      ) : (
-        <Badge text="Calling is live" color="green" icon="bell" />
-      )}
-      <LinkButton size="sm" variant="secondary" icon="cog" href={`/plugins/${PLUGIN_ID}`}>
-        Configure
-      </LinkButton>
-    </Stack>
-  );
-
   return (
-    <PluginPage actions={mode}>
+    <PluginPage>
+      <Hero open={stats?.open} dryRun={status.data?.dryRun}>
+        <Stack direction="row">
+          <LinkButton variant="secondary" icon="users-alt" href={to('oncall')}>
+            Schedules
+          </LinkButton>
+          <LinkButton variant="secondary" icon="cog" href={`/plugins/${PLUGIN_ID}`}>
+            Configure
+          </LinkButton>
+        </Stack>
+      </Hero>
       <TabsBar>
         <Tab label="Overview" active={tab === 'history'} onChangeTab={() => setTab('history')} />
         <Tab label="Alerts and routing" active={tab === 'alerts'} onChangeTab={() => setTab('alerts')} />
@@ -156,10 +155,15 @@ export default function Incidents() {
           </Stack>
         </Panel>
         <Grid>
-          <Stat label="Open" value={stats?.open ?? '–'} />
-          <Stat label="Answered" value={stats?.answered ?? '–'} />
-          <Stat label="Failed or unrouted" value={stats?.problems ?? '–'} />
-          <Stat label="Average time to answer" value={stats?.secondsToAnswer ? `${stats.secondsToAnswer}s` : '–'} />
+          <Stat label="Open" icon="exclamation-triangle" accent="orange" value={stats?.open ?? '–'} />
+          <Stat label="Answered" icon="check" accent="green" value={stats?.answered ?? '–'} />
+          <Stat label="Failed or unrouted" icon="times" accent="red" value={stats?.problems ?? '–'} />
+          <Stat
+            label="Time to answer"
+            icon="clock-nine"
+            accent="purple"
+            value={stats?.secondsToAnswer ? `${stats.secondsToAnswer}s` : '–'}
+          />
         </Grid>
         <Grid min={360}>
           <Panel title="Incidents per day">
@@ -184,21 +188,7 @@ export default function Incidents() {
             }
           >
             {teams.length ? (
-              <div style={{ maxHeight: 150, overflow: 'auto' }}>
-                <table className="filter-table">
-                  <tbody>
-                    {teams.map((t) => (
-                      <tr key={t.team}>
-                        <td>{t.team}</td>
-                        <td>
-                          <strong>{t.chain[0] ?? 'nobody'}</strong>
-                        </td>
-                        <td>{t.chain.slice(1).join(' → ')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <OnCallCards teams={teams} />
             ) : (
               <p>{teamSearch ? 'No match' : 'No teams yet. Add people and a team to start routing alerts.'}</p>
             )}
@@ -242,7 +232,10 @@ export default function Incidents() {
                         <td>
                           <Badge text={s.label} color={s.color} icon={s.icon} />
                         </td>
-                        <td>{i.alerts.map((a) => a.name).join(', ')}</td>
+                        <td>
+                          <strong>{i.alerts.map((a) => a.name).join(', ')}</strong>
+                          <div style={{ opacity: 0.65, fontSize: 12 }}>{i.alerts[0]?.summary}</div>
+                        </td>
                         <td>{i.team || '(no team label)'}</td>
                         <td>{new Date(i.createdAt).toLocaleString()}</td>
                         <td>{i.reason}</td>

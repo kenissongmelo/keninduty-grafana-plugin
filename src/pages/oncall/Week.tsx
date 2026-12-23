@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Badge, Button, Input, Stack } from '@grafana/ui';
-import { Panel } from '../../components/ui';
+import { Panel, Who } from '../../components/ui';
 import { LoadError } from '../shared';
 import { addDays, useSchedules } from './schedules';
 
@@ -66,7 +66,7 @@ export default function Week({ teams }: { teams: string[] }) {
                       <div key={x.from} title={`${x.from}–${x.to}: ${x.chain.join(' → ') || 'nobody'}`}>
                         {d.segments.length > 1 && <small>{x.from} </small>}
                         {x.chain.length ? (
-                          <Badge color={x.source === 'schedule' ? 'blue' : 'green'} text={x.chain[0]} />
+                          <Who name={x.chain[0]} size={24} note={x.source === 'schedule' ? 'stand-by' : undefined} />
                         ) : (
                           <Badge color="red" text="No coverage" />
                         )}

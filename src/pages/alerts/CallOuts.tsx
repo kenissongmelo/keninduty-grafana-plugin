@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Badge, Button, Combobox, Input, Stack } from '@grafana/ui';
 import { api } from '../../api';
-import { Grid, Panel, Stat } from '../../components/ui';
+import { Grid, Panel, Stat, Who } from '../../components/ui';
 import { writeCsv } from '../../sheet';
 import { Activations } from '../../types';
 import { LoadError, useLoad } from '../shared';
@@ -34,9 +34,14 @@ export default function CallOuts() {
     <>
       <LoadError error={error} />
       <Grid>
-        <Stat label="Calls" value={calls.length} />
-        <Stat label="Answered" value={calls.filter((c) => ANSWERED.includes(c.result)).length} />
-        <Stat label="People called" value={new Set(calls.map((c) => c.person)).size} />
+        <Stat label="Calls" icon="bell" accent="orange" value={calls.length} />
+        <Stat
+          label="Answered"
+          icon="check"
+          accent="green"
+          value={calls.filter((c) => ANSWERED.includes(c.result)).length}
+        />
+        <Stat label="People called" icon="users-alt" accent="blue" value={new Set(calls.map((c) => c.person)).size} />
       </Grid>
       <Panel title="By person">
         <table className="filter-table">
@@ -50,7 +55,9 @@ export default function CallOuts() {
           <tbody>
             {(data?.people ?? []).map((p) => (
               <tr key={p.person}>
-                <td>{p.person}</td>
+                <td>
+                  <Who name={p.person} />
+                </td>
                 <td>{p.calls}</td>
                 <td>{p.answered}</td>
               </tr>
@@ -97,7 +104,9 @@ export default function CallOuts() {
               {calls.slice(0, 200).map((c) => (
                 <tr key={c.incident + c.at}>
                   <td>{new Date(c.at).toLocaleString()}</td>
-                  <td>{c.person}</td>
+                  <td>
+                    <Who name={c.person} size={26} />
+                  </td>
                   <td>{c.team}</td>
                   <td>{c.alert}</td>
                   <td>
