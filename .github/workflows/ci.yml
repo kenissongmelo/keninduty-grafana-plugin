@@ -37,6 +37,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Scan for secrets
+        run: |
+          go run github.com/zricethezav/gitleaks/v8@v8.24.0 dir .
+
+      - name: Twilio function tests
+        run: node --test twilio-function/
+
       - name: Check types
         run: npm run typecheck
       - name: Lint

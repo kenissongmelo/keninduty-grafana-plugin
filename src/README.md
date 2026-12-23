@@ -1,53 +1,58 @@
-<!-- This README file is going to be the one displayed on the Grafana.com website for your plugin. Uncomment and replace the content here before publishing.
+# KeninDuty
 
-Remove any remaining comments before publishing as these may be displayed on Grafana.com -->
+Phone calls for your Grafana alerts. KeninDuty speaks the alert to whoever is on call and escalates until someone answers.
 
-# Keninduty
+## What you get
 
-<!-- To help maximize the impact of your README and improve usability for users, we propose the following loose structure:
+- Calls through your own Twilio account, in English, Portuguese or Spanish.
+- Teams matched by the `team` alert label, with rotation and escalation order.
+- Panel with incidents, timeline, who is on call, received payloads and audit log.
+- External JSON webhooks next to Grafana Alerting.
+- Optional Google Cloud or ElevenLabs voices, and "press 1 to acknowledge".
 
-**BEFORE YOU BEGIN**
-- Ensure all links are absolute URLs so that they will work when the README is displayed within Grafana and Grafana.com
-- Write for the people using your plugin, not for developers working on it. Development and contribution instructions belong in a separate CONTRIBUTING.md file
-- Be inspired ✨
-  - [grafana-polystat-panel](https://github.com/grafana/grafana-polystat-panel)
-  - [volkovlabs-variable-panel](https://github.com/volkovlabs/volkovlabs-variable-panel)
+## Getting started
 
-**ADD SOME BADGES**
+1. **Configure.** Enter your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so nothing is called yet.
+2. **Add people and teams** in *Teams & people*. The team name must equal the `team` label of your alerts.
+3. **Connect alerting.** In *Sources*, select **Create contact point**, then use the `KeninDuty` contact point in a notification policy.
+4. **Test.** Fire a test alert and follow it in *Incidents*. When it looks right, turn dry run off.
 
-Badges convey useful information at a glance for users whether in the Catalog or viewing the source code. You can use the generator on [Shields.io](https://shields.io/badges/dynamic-json-badge) together with the Grafana.com API
-to create dynamic badges that update automatically when you publish a new version to the marketplace.
+## How calls behave
 
-- For the URL parameter use `https://grafana.com/api/plugins/your-plugin-id`.
-- Example queries:
-  - Downloads: `$.downloads`
-  - Catalog Version: `$.version`
-  - Grafana Dependency: `$.grafanaDependency`
-  - Signature Type: `$.versionSignatureType`
-- Optionally, for the logo parameter use `grafana`.
+| Event | Result |
+|---|---|
+| Firing alert, new | One call per team for the notification |
+| Same alert sent again | Ignored |
+| Resolved | Incident closed, pending calls cancelled |
+| Busy, no answer, voicemail | Next person, until the maximum number of calls |
+| No `team` label or unknown team | Recorded as `no_route`, nobody is called |
 
-Full example: ![Dynamic JSON Badge](https://img.shields.io/badge/dynamic/json?logo=grafana&query=$.version&url=https://grafana.com/api/plugins/grafana-polystat-panel&label=Marketplace&prefix=v&color=F47A20)
+## Permissions
 
-Consider other [badges](https://shields.io/badges) as you feel appropriate for your project.
+| Action | Basic role |
+|---|---|
+| See incidents and on call | Viewer |
+| Acknowledge, edit teams, test call | Editor |
+| Audit log and configuration | Admin |
 
-## Overview / Introduction
-Provide one or more paragraphs as an introduction to your plugin to help users understand why they should use it.
+Service accounts may deliver alerts with the Viewer role. Grafana Enterprise and Cloud can assign the plugin roles individually.
 
-Consider including screenshots:
-- in [plugin.json](https://grafana.com/developers/plugin-tools/reference/plugin-json#info) include them as relative links.
-- in the README ensure they are absolute URLs.
+## Voices
 
-## Requirements
-List any requirements or dependencies they may need to run the plugin.
+Twilio speaks by default and needs nothing else. Google Cloud and ElevenLabs need their API key and an S3 compatible bucket that Twilio can download from through a short lived signed URL. Add a lifecycle rule that expires `keninduty/` objects. If synthesis fails, Twilio speaks.
 
-## Getting Started
-Provide a quick start on how to configure and use the plugin.
+## Press 1 to acknowledge
 
-## Documentation
-If your project has dedicated documentation available for users, provide links here. For help in following Grafana's style recommendations for technical documentation, refer to our [Writer's Toolkit](https://grafana.com/docs/writers-toolkit/).
+Deploy `twilio-function/ack.protected.js` from the repository as a Twilio Function, set its `SYNC_SERVICE_SID` variable to a Twilio Sync service, and enter the function URL and the service SID in the configuration.
 
-## Contributing
-Do you want folks to contribute to the plugin or provide feedback through specific means? If so, link to your issue tracker and to a CONTRIBUTING.md file in your repository.
+## Data and security
 
-Don't include installation, build, or development setup instructions in this README. Put them in CONTRIBUTING.md instead. Plugin submissions whose README contains these instructions are rejected.
--->
+- Keys are stored by Grafana as secure settings and are never returned to the browser.
+- Phone numbers are masked in the panel and in logs. **Export** includes them, and requires edit permission.
+- Data lives in SQLite in the Grafana data directory. For several Grafana replicas, set a PostgreSQL connection string.
+- No telemetry.
+
+## Limits
+
+- Pending calls resume after a Grafana restart once the plugin receives a request: an alert, a page view or a health check.
+- External senders must be able to set an `Authorization` header.
