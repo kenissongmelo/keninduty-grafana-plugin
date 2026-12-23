@@ -6,7 +6,7 @@ import { api } from '../../api';
 import { Panel } from '../../components/ui';
 import { ScheduleDay } from '../../types';
 import TimeGrid from './TimeGrid';
-import { addDays } from './schedules';
+import { EditSlot, addDays } from './schedules';
 import { LoadError, useLoad } from '../shared';
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -14,7 +14,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-export default function Calendar({ teams, version }: { teams: string[]; version: number }) {
+export default function Calendar({ teams, version, onEdit }: { teams: string[]; version: number; onEdit?: EditSlot }) {
   const s = useStyles2(styles);
   const [picked, setTeam] = useState(teams[0] ?? '');
   // The filter above may have removed the team that was picked.
@@ -84,7 +84,7 @@ export default function Calendar({ teams, version }: { teams: string[]; version:
     >
       <LoadError error={error} />
       {span ? (
-        <TimeGrid days={data ?? []} />
+        <TimeGrid days={data ?? []} onPick={onEdit && ((day, slot) => onEdit(team, day, slot))} />
       ) : (
         <div className={s.grid}>
           {WEEKDAYS.map((d) => (

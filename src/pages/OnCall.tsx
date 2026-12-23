@@ -4,10 +4,13 @@ import { Alert, EmptyState, Input, LinkButton, Stack, Tab, TabsBar } from '@graf
 import { TeamFilter, useTeamFilter } from '../components/TeamFilter';
 import { findTeams, inTeams } from '../teams';
 import { api, errorText, PLUGIN_ID } from '../api';
-import { Config, full, FullConfig } from '../types';
+import { draftAt, Draft } from '../periods';
+import { Config, full, FullConfig, Shift } from '../types';
 import Calendar from './oncall/Calendar';
 import Day from './oncall/Day';
+import PeriodEditor from './oncall/PeriodEditor';
 import Periods from './oncall/Periods';
+import { EditSlot } from './oncall/schedules';
 import Sheets from './oncall/Sheets';
 import Week from './oncall/Week';
 import { LoadError, useLoad } from './shared';
@@ -20,6 +23,7 @@ export default function OnCall() {
   const [failure, setFailure] = useState('');
   const [selected, setSelected] = useTeamFilter();
   const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState<Draft | null>(null);
   // The server enforces permissions; this only hides what would be refused.
   const canEdit = grafana.bootData.user.orgRole !== 'Viewer';
 
@@ -41,6 +45,10 @@ export default function OnCall() {
     (data?.teams ?? []).map((t) => [t.name, t.members.map((id) => data?.people.find((p) => p.id === id)?.name ?? id)])
   );
   const found = findTeams(members, selected, search);
+
+  const savePeriods = (shifts: Shift[]) => save({ ...data!, shifts });
+  const editSlot: EditSlot | undefined =
+    canEdit && data ? (team, day, x) => setEditing(draftAt(data.shifts, team, day, x.from, x.to, x.source)) : undefined;
 
   return (
     <PluginPage>
@@ -65,7 +73,7 @@ export default function OnCall() {
             />
             {canEdit && <Tab label="Import / export" active={tab === 'sheets'} onChangeTab={() => setTab('sheets')} />}
           </TabsBar>
-          {tab !== 'sheets' && names.length > 1 && (
+          {tab !== 'sheets' && names.length > 0 && (
             <Stack direction="row" wrap="wrap">
               <TeamFilter teams={names} selected={selected} onChange={setSelected} />
               <Input
@@ -77,16 +85,25 @@ export default function OnCall() {
             </Stack>
           )}
           {names.length > 0 && found.length === 0 && tab !== 'periods' && tab !== 'sheets' && <p>No team matches.</p>}
-          {tab === 'day' && found.length > 0 && <Day teams={found} />}
-          {tab === 'week' && found.length > 0 && <Week teams={found} />}
-          {tab === 'calendar' && found.length > 0 && <Calendar teams={found} version={data.version} />}
+          {tab === 'day' && found.length > 0 && <Day teams={found} version={data.version} onEdit={editSlot} />}
+          {tab === 'week' && found.length > 0 && <Week teams={found} version={data.version} onEdit={editSlot} />}
+          {tab === 'calendar' && found.length > 0 && (
+            <Calendar teams={found} version={data.version} onEdit={editSlot} />
+          )}
           {tab === 'periods' && (
             <Periods
               config={data}
               shown={(team) => !team || (inTeams(selected, team) && (!search || found.includes(team)))}
               canEdit={canEdit}
-              save={(shifts) => save({ ...data, shifts })}
+              save={savePeriods}
+              onEdit={setEditing}
             />
+          )}
+          {editing && (
+            <PeriodEditor config={data} initial={editing} save={savePeriods} onClose={() => setEditing(null)} />
+          )}
+          {canEdit && (tab === 'day' || tab === 'week' || tab === 'calendar') && (
+            <p>Click a time to change who is on call.</p>
           )}
           {tab === 'sheets' && <Sheets config={data} save={save} />}
         </>

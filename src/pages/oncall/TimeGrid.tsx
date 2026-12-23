@@ -10,7 +10,13 @@ import { isoDay } from './schedules';
 const HOUR = 30;
 
 /** Several days side by side, hour by hour, for one team. */
-export default function TimeGrid({ days }: { days: ScheduleDay[] }) {
+export default function TimeGrid({
+  days,
+  onPick,
+}: {
+  days: ScheduleDay[];
+  onPick?: (day: string, slot: ScheduleDay['segments'][number]) => void;
+}) {
   const s = useStyles2(styles);
   const theme = useTheme2();
   const now = new Date();
@@ -44,8 +50,10 @@ export default function TimeGrid({ days }: { days: ScheduleDay[] }) {
                 <div
                   key={x.from}
                   className={s.block}
+                  onClick={() => onPick?.(d.day, x)}
                   style={{
                     ...block(x, HOUR),
+                    cursor: onPick && 'pointer',
                     borderLeftColor: color,
                     background: `${color}${x.chain.length ? '33' : '22'}`,
                   }}

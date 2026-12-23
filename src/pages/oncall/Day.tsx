@@ -6,16 +6,16 @@ import { Panel, Who } from '../../components/ui';
 import { hourly } from '../../hours';
 import { pageOf } from '../../teams';
 import { LoadError } from '../shared';
-import { addDays, isoDay, useSchedules } from './schedules';
+import { addDays, isoDay, EditSlot, useSchedules } from './schedules';
 
 /** One day hour by hour, a column for each team. */
-export default function Day({ teams }: { teams: string[] }) {
+export default function Day({ teams, version, onEdit }: { teams: string[]; version: number; onEdit?: EditSlot }) {
   const s = useStyles2(styles);
   const [day, setDay] = useState(() => new Date());
   const [wanted, setPage] = useState(1);
   // Only the teams on screen are loaded: there may be hundreds.
   const { items, page, pages } = pageOf(teams, wanted, 6);
-  const { data, error } = useSchedules(items, day, 1);
+  const { data, error } = useSchedules(items, day, 1, version);
   const shown = (data ?? []).map((t) => ({
     team: t.team,
     hours: hourly(t.days[0]?.segments ?? []),
@@ -70,7 +70,12 @@ export default function Day({ teams }: { teams: string[] }) {
                 {shown.map((t) => (
                   <td key={t.team}>
                     {t.hours[h].map((x) => (
-                      <div key={x.from} title={`${x.from}–${x.to}: ${x.chain.join(' → ') || 'nobody'}`}>
+                      <div
+                        key={x.from}
+                        className={cx(onEdit && s.editable)}
+                        onClick={() => onEdit?.(t.team, isoDay(day), x)}
+                        title={`${x.from}–${x.to}: ${x.chain.join(' → ') || 'nobody'}`}
+                      >
                         {t.hours[h].length > 1 && <small>{x.from} </small>}
                         {x.chain.length ? (
                           <Who name={x.chain[0]} size={22} note={x.source === 'schedule' ? 'stand-by' : undefined} />
@@ -95,6 +100,12 @@ export default function Day({ teams }: { teams: string[] }) {
 const styles = (theme: GrafanaTheme2) => ({
   scroll: css`
     overflow-x: auto;
+  `,
+  editable: css`
+    cursor: pointer;
+    &:hover {
+      background: ${theme.colors.action.hover};
+    }
   `,
   hour: css`
     width: 70px;
