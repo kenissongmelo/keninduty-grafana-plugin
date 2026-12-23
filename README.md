@@ -14,6 +14,14 @@ Gratuito e de código aberto (Apache-2.0). Cada instalação usa as próprias cr
 |---|---|---|
 | ![](src/img/screenshots/routing.png) | ![](src/img/screenshots/calendar.png) | ![](src/img/screenshots/teams.png) |
 
+**Cada ligação no histórico:** quantas vezes ligou, para quem e o que aconteceu (confirmada, atendeu sem confirmar, caixa postal, sem resposta, ocupado).
+
+![Histórico das ligações](src/img/screenshots/history.png)
+
+| Mudar quem está de plantão em uma hora | Pessoas e seus times |
+|---|---|
+| ![](src/img/screenshots/edit-hour.png) | ![](src/img/screenshots/people.png) |
+
 > **Estado:** versão 1.0.0 ainda não publicada no catálogo da Grafana e **não assinada**. Ligações reais foram testadas com a variante que usa SQLite; a versão com PostgreSQL passa nos testes automatizados e em um Grafana local, sem ligação real.
 
 ## O que ele faz

@@ -16,10 +16,34 @@
       "large": "img/logo.svg"
     },
     "screenshots": [
-      { "name": "Overview", "path": "img/screenshots/overview.png" },
-      { "name": "Alerts and routing", "path": "img/screenshots/routing.png" },
-      { "name": "On-call calendar", "path": "img/screenshots/calendar.png" },
-      { "name": "Teams", "path": "img/screenshots/teams.png" }
+      {
+        "name": "Overview",
+        "path": "img/screenshots/overview.png"
+      },
+      {
+        "name": "Call history",
+        "path": "img/screenshots/history.png"
+      },
+      {
+        "name": "Alerts and routing",
+        "path": "img/screenshots/routing.png"
+      },
+      {
+        "name": "On-call calendar",
+        "path": "img/screenshots/calendar.png"
+      },
+      {
+        "name": "Teams",
+        "path": "img/screenshots/teams.png"
+      },
+      {
+        "name": "Change who is on call for one hour",
+        "path": "img/screenshots/edit-hour.png"
+      },
+      {
+        "name": "People and their teams",
+        "path": "img/screenshots/people.png"
+      }
     ],
     "version": "%VERSION%",
     "updated": "%TODAY%"

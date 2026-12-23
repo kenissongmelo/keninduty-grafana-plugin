@@ -9,3 +9,6 @@ Initial release.
 - History, call-outs, rules per alert and a team filter.
 - Optional Google Cloud and ElevenLabs voices.
 - Data in PostgreSQL.
+- The history shows how many times each incident called and what happened to each call.
+- A click on an hour of the schedule edits that hour; only members of the team can be picked.
+- Test call rings in dry run, to check the setup before alerts call anybody.
