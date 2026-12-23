@@ -1,5 +1,15 @@
 import { AlertRule, SeenAlert } from './types';
 
+/** The teams of a list such as "infra, db". */
+export const teamsOf = (list: string) => [
+  ...new Set(
+    list
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+  ),
+];
+
 /** "default" (no rule), "mute", "call" or "team:<name>". */
 export function choiceFor(rules: AlertRule[], alert: string) {
   const rule = rules.find((r) => r.alert === alert && !r.severity);

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/kenissonmelo/keninduty/pkg/core"
@@ -20,7 +21,13 @@ func keepShifts(c *core.Config, old core.Config) {
 	if c.Rules == nil {
 		c.Rules = []core.Rule{}
 		for _, r := range old.Rules {
-			if _, ok := c.Team(r.Team); r.Team == "" || ok {
+			// Teams that no longer exist leave the rule; without any left, it goes.
+			left := slices.DeleteFunc(core.TeamNames(r.Team), func(name string) bool {
+				_, ok := c.Team(name)
+				return !ok
+			})
+			if r.Team == "" || len(left) > 0 {
+				r.Team = strings.Join(left, ",")
 				c.Rules = append(c.Rules, r)
 			}
 		}
@@ -49,7 +56,7 @@ func validateShifts(c *core.Config, people, teams map[string]bool) error {
 			return errors.New("two rules for the same alert")
 		}
 		seen[key] = true
-		if r.Team != "" && !teams[r.Team] {
+		if slices.ContainsFunc(core.TeamNames(r.Team), func(name string) bool { return !teams[name] }) {
 			return errors.New("a rule points to a team that does not exist")
 		}
 		if len(r.Alert) > 200 || len(r.Severity) > 50 {

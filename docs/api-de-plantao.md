@@ -6,6 +6,8 @@
 
 Quando um alerta chega, o KeninDuty pergunta à sua API quem está de plantão na equipe do alerta e liga na ordem recebida.
 
+**A API substitui a escala cadastrada**, que fica como reserva. Quem decide quais equipes um alerta aciona continua sendo o KeninDuty (label `team` ou regra); a API diz quem está de plantão em cada uma.
+
 Se a API não responder corretamente, ele usa a escala cadastrada em **Teams & people**. Um alerta nunca deixa de ser ligado por causa da sua API, desde que exista escala local para a equipe.
 
 ## 2. Requisição
@@ -19,13 +21,24 @@ Accept: application/json
 | Item | Regra |
 |---|---|
 | URL | Configurada no plugin por um Admin, por exemplo `https://plantao.suaempresa.com/v1/oncall`. Somente `https`. |
-| `team` | Valor do label `team` do alerta. Sempre enviado. |
+| `team` | Nome de **uma** equipe. Sempre enviado. Se o alerta aciona várias, há uma requisição por equipe. |
 | `severity` | Valor do label `severity`. Enviado só quando o alerta tiver. |
 | Token | Definido no plugin, guardado criptografado pelo Grafana. |
 | Tempo limite | 5 segundos. |
 | Redirecionamentos | Não são seguidos. |
 
 A API deve responder com o plantão **deste momento**. O rodízio é responsabilidade dela.
+
+### Alerta com várias equipes
+
+Um alerta com `team="infra,database"`, ou com uma regra que aponta para as duas, gera:
+
+```
+GET {URL}?team=infra&severity=critical
+GET {URL}?team=database&severity=critical
+```
+
+Cada equipe vira um incidente, com a sua própria lista, o seu escalonamento e a sua confirmação. Uma equipe atender não cancela as ligações da outra. A falha na consulta de uma equipe só afeta essa equipe, que usa a escala local. Nomes de equipe não podem conter vírgula.
 
 ## 3. Resposta
 

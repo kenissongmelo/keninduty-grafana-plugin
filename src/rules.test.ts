@@ -1,4 +1,4 @@
-import { catalog, choiceFor, setRule } from './rules';
+import { catalog, choiceFor, setRule, teamsOf } from './rules';
 
 const rules = [
   { alert: '', severity: '', team: '', call: false },
@@ -28,5 +28,12 @@ describe('rules', () => {
       ['Disk', 'infra', 3],
       ['Never fired', 'db', 0],
     ]);
+  });
+});
+
+describe('teamsOf', () => {
+  it('splits a list of teams', () => {
+    expect(teamsOf(' infra, db ,infra,')).toEqual(['infra', 'db']);
+    expect(teamsOf('')).toEqual([]);
   });
 });

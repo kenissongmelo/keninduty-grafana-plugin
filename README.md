@@ -79,6 +79,8 @@ Em **Administration → Plugins → KeninDuty → Configuration** (somente Admin
 
 O alerta vai para o time cujo nome é igual ao label `team`, ou para o time escolhido na regra.
 
+**Vários times:** use `team="infra,database"` no label, ou escolha **Call chosen teams** na regra. Cada time recebe o seu próprio incidente e escalona de forma independente: um atender não cancela o outro. Com muitos times, use o filtro no topo das telas.
+
 ## Testando o escalonamento
 
 O dry run **não escala**: ele registra a primeira ligação como entregue. O teste precisa ser com ligação real.

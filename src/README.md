@@ -5,7 +5,7 @@ Phone calls for your Grafana alerts. KeninDuty speaks the alert to whoever is on
 ## What you get
 
 - Calls through your own Twilio account, in English, Portuguese or Spanish.
-- Teams matched by the `team` alert label, with rotation and escalation order.
+- Teams matched by the `team` alert label, with rotation and escalation order. One alert can call several teams (`team="infra,database"`, or a rule), each escalating on its own.
 - Stand-by periods, absences and uncovered periods, with hour, week and month views and CSV import/export.
 - A rule per alert: call the team, call another team, or do not call.
 - Panel with incidents, timeline, who is on call, received payloads and audit log.

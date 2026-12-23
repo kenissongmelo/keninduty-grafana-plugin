@@ -81,7 +81,7 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 		team string
 		call bool
 	}
-	groups := map[route][]Alert{}
+	groups, groupKeys := map[route][]Alert{}, map[route][]string{}
 	var routes []route
 	for _, a := range alerts {
 		if a.Status == Resolved {
@@ -89,18 +89,27 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 				return err
 			}
 			if a.StartsAt.IsZero() {
-				if err := e.store.Forget(ctx, seenKey(org, a)); err != nil {
-					return err
+				_, list := cfg.Route(a)
+				_, keys := targets(org, a, list)
+				for _, key := range keys {
+					if err := e.store.Forget(ctx, key); err != nil {
+						return err
+					}
 				}
 			}
 			continue
 		}
-		call, team := cfg.Route(a)
-		to := route{team, call}
-		if _, ok := groups[to]; !ok {
-			routes = append(routes, to)
+		call, list := cfg.Route(a)
+		// Each team gets its own incident, with its own escalation.
+		teams, keys := targets(org, a, list)
+		for i, team := range teams {
+			to := route{team, call}
+			if _, ok := groups[to]; !ok {
+				routes = append(routes, to)
+			}
+			groups[to] = append(groups[to], a)
+			groupKeys[to] = append(groupKeys[to], keys[i])
 		}
-		groups[to] = append(groups[to], a)
 	}
 	for _, to := range routes {
 		in := Incident{ID: newID(), OrgID: org, Team: to.team, Alerts: groups[to], State: StatePending, CreatedAt: now, NextAt: now}
@@ -124,15 +133,13 @@ func (e *Engine) Handle(ctx context.Context, org int64, alerts []Alert) error {
 			in.State, in.Reason = StateNoRoute, reason
 			in.log(now, in.Reason)
 		}
-		keys := make([]string, len(in.Alerts))
 		var expire time.Time
-		for i, a := range in.Alerts {
-			keys[i] = seenKey(org, a)
+		for _, a := range in.Alerts {
 			if a.StartsAt.IsZero() {
 				expire = now.Add(-dedupeWindow)
 			}
 		}
-		if _, err := e.store.Open(ctx, in, keys, now, expire); err != nil {
+		if _, err := e.store.Open(ctx, in, groupKeys[to], now, expire); err != nil {
 			return err
 		}
 	}
@@ -390,6 +397,10 @@ func (e *Engine) dial(ctx context.Context, id string) error {
 	var open []Alert
 	for _, a := range in.Alerts {
 		if a.Status != Resolved {
+			// The call names the team being called, not the whole list.
+			if in.Team != "" && strings.Contains(a.Team, ",") {
+				a.Team = in.Team
+			}
 			open = append(open, a)
 		}
 	}

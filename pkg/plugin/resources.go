@@ -221,8 +221,8 @@ func validate(c *core.Config, old core.Config) error {
 	}
 	teams := map[string]bool{}
 	for _, t := range c.Teams {
-		if t.Name == "" || teams[t.Name] {
-			return errors.New("every team needs a unique name")
+		if t.Name == "" || strings.Contains(t.Name, ",") || teams[t.Name] {
+			return errors.New("every team needs a unique name without commas")
 		}
 		teams[t.Name] = true
 		for _, m := range t.Members {
