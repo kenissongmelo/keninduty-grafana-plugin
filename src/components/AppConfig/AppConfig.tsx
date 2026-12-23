@@ -1,140 +1,126 @@
-import React, { ChangeEvent, useState } from 'react';
-import { lastValueFrom } from 'rxjs';
-import { css } from '@emotion/css';
-import { AppPluginMeta, GrafanaTheme2, PluginConfigPageProps, PluginMeta } from '@grafana/data';
-import { getBackendSrv } from '@grafana/runtime';
-import { Button, Field, FieldSet, Input, SecretInput, useStyles2 } from '@grafana/ui';
-import { testIds } from '../testIds';
+import React, { useState } from 'react';
+import { AppPluginMeta, PluginConfigPageProps } from '@grafana/data';
+import { Alert, Button, Field, FieldSet, InlineSwitch, Input, SecretInput, Stack, TextArea } from '@grafana/ui';
+import { errorText, request } from '../../api';
+import { SECRET_FIELDS, secretsToSend } from '../../settings';
 
-type AppPluginSettings = {
-  apiUrl?: string;
-};
+type JsonData = Record<string, any>;
 
-type State = {
-  // The URL to reach our custom API.
-  apiUrl: string;
-  // Tells us if the API key secret is set.
-  isApiKeySet: boolean;
-  // A secret key for our custom API.
-  apiKey: string;
-};
+export interface AppConfigProps extends PluginConfigPageProps<AppPluginMeta<JsonData>> {}
 
-export interface AppConfigProps extends PluginConfigPageProps<AppPluginMeta<AppPluginSettings>> {}
+const TEXT_FIELDS: Array<[string, string, string?]> = [
+  ['twilioAccountSid', 'Twilio account SID'],
+  ['twilioFrom', 'Twilio phone number', 'Number that places the calls'],
+  ['defaultLanguage', 'Default call language', 'pt-BR, en-US or es-ES'],
+  ['voiceProvider', 'Voice provider', 'twilio, google or elevenlabs'],
+  ['googleVoice', 'Google voice name', 'Optional'],
+  ['elevenVoiceId', 'ElevenLabs voice ID'],
+  ['bucketEndpoint', 'Audio bucket endpoint', 'S3 compatible host, for google and elevenlabs'],
+  ['bucketRegion', 'Audio bucket region'],
+  ['bucketName', 'Audio bucket name'],
+  ['ackUrl', 'Press 1 function URL', 'Optional, see the README'],
+  ['syncServiceSid', 'Twilio Sync service SID', 'Required with press 1'],
+];
 
 const AppConfig = ({ plugin }: AppConfigProps) => {
-  const s = useStyles2(getStyles);
-  const { enabled, pinned, jsonData, secureJsonFields } = plugin.meta;
-  const [state, setState] = useState<State>({
-    apiUrl: jsonData?.apiUrl || '',
-    apiKey: '',
-    isApiKeySet: Boolean(secureJsonFields?.apiKey),
-  });
+  const { enabled, pinned, jsonData = {}, secureJsonFields = {} } = plugin.meta;
+  const [data, setData] = useState<JsonData>({ dryRun: true, dailyCallLimit: 50, retentionDays: 90, ...jsonData });
+  const [prefixes, setPrefixes] = useState((data.allowedPrefixes ?? []).join(', '));
+  const [sources, setSources] = useState(JSON.stringify(data.sources ?? [], null, 2));
+  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [reset, setReset] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState('');
 
-  const isSubmitDisabled = Boolean(!state.apiUrl || (!state.isApiKeySet && !state.apiKey));
-
-  const onResetApiKey = () =>
-    setState({
-      ...state,
-      apiKey: '',
-      isApiKeySet: false,
-    });
-
-  const onChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setState({
-      ...state,
-      [event.target.name]: event.target.value.trim(),
-    });
-  };
-
-  const onSubmit = () => {
-    if (isSubmitDisabled) {
-      return;
+  const save = async (nextEnabled: boolean) => {
+    try {
+      const next = {
+        ...data,
+        allowedPrefixes: prefixes
+          .split(',')
+          .map((p: string) => p.trim())
+          .filter(Boolean),
+        sources: JSON.parse(sources || '[]'),
+      };
+      await request(`/api/plugins/${plugin.meta.id}/settings`, 'POST', {
+        enabled: nextEnabled,
+        pinned: nextEnabled ? true : pinned,
+        jsonData: next,
+        secureJsonData: secretsToSend(secrets, reset),
+      });
+      window.location.reload();
+    } catch (e) {
+      setError(errorText(e));
     }
-
-    updatePluginAndReload(plugin.meta.id, {
-      enabled,
-      pinned,
-      jsonData: {
-        apiUrl: state.apiUrl,
-      },
-      // This cannot be queried later by the frontend.
-      // We don't want to override it in case it was set previously and left untouched now.
-      secureJsonData: state.isApiKeySet
-        ? undefined
-        : {
-            apiKey: state.apiKey,
-          },
-    });
   };
+
+  const set = (key: string, value: unknown) => setData({ ...data, [key]: value });
 
   return (
-    <form onSubmit={onSubmit}>
-      <FieldSet label="API Settings">
-        <Field label="API Key" description="A secret key for authenticating to our custom API">
-          <SecretInput
-            width={60}
-            id="config-api-key"
-            data-testid={testIds.appConfig.apiKey}
-            name="apiKey"
-            value={state.apiKey}
-            isConfigured={state.isApiKeySet}
-            placeholder={'Your secret API key'}
-            onChange={onChange}
-            onReset={onResetApiKey}
-          />
+    <div>
+      {error && <Alert title={error} severity="error" />}
+      <FieldSet label="Safety">
+        <Field label="Dry run" description="Record incidents without placing calls">
+          <InlineSwitch value={data.dryRun} onChange={(e) => set('dryRun', e.currentTarget.checked)} />
         </Field>
-
-        <Field label="API Url" description="" className={s.marginTop}>
+        <Field label="Daily call limit">
           <Input
-            width={60}
-            name="apiUrl"
-            id="config-api-url"
-            data-testid={testIds.appConfig.apiUrl}
-            value={state.apiUrl}
-            placeholder={`E.g.: http://mywebsite.com/api/v1`}
-            onChange={onChange}
+            type="number"
+            width={20}
+            value={data.dailyCallLimit}
+            onChange={(e) => set('dailyCallLimit', Number(e.currentTarget.value))}
           />
         </Field>
-
-        <div className={s.marginTop}>
-          <Button type="submit" data-testid={testIds.appConfig.submit} disabled={isSubmitDisabled}>
-            Save API settings
-          </Button>
-        </div>
+        <Field label="Allowed phone prefixes" description="Comma separated, such as +55, +1. Empty allows any.">
+          <Input width={40} value={prefixes} onChange={(e) => setPrefixes(e.currentTarget.value)} />
+        </Field>
+        <Field label="History retention (days)">
+          <Input
+            type="number"
+            width={20}
+            value={data.retentionDays}
+            onChange={(e) => set('retentionDays', Number(e.currentTarget.value))}
+          />
+        </Field>
       </FieldSet>
-    </form>
+      <FieldSet label="Providers">
+        {TEXT_FIELDS.map(([key, label, help]) => (
+          <Field key={key} label={label} description={help}>
+            <Input width={60} value={data[key] ?? ''} onChange={(e) => set(key, e.currentTarget.value.trim())} />
+          </Field>
+        ))}
+      </FieldSet>
+      <FieldSet label="Secrets">
+        {SECRET_FIELDS.map(([key, label]) => (
+          <Field key={key} label={label}>
+            <SecretInput
+              width={60}
+              aria-label={label}
+              isConfigured={Boolean(secureJsonFields?.[key]) && !reset[key]}
+              value={secrets[key] ?? ''}
+              onChange={(e) => setSecrets({ ...secrets, [key]: e.currentTarget.value })}
+              onReset={() => setReset({ ...reset, [key]: true })}
+            />
+          </Field>
+        ))}
+      </FieldSet>
+      <FieldSet label="External sources">
+        <Field
+          label="Sources (JSON)"
+          description='[{"name":"zabbix","fields":{"team":"host.group","name":"subject","status":"state"}}]'
+        >
+          <TextArea rows={6} value={sources} onChange={(e) => setSources(e.currentTarget.value)} />
+        </Field>
+      </FieldSet>
+      <Stack direction="row">
+        <Button onClick={() => save(true)}>{enabled ? 'Save' : 'Save and enable'}</Button>
+        {enabled && (
+          <Button variant="destructive" onClick={() => save(false)}>
+            Disable
+          </Button>
+        )}
+      </Stack>
+    </div>
   );
 };
 
 export default AppConfig;
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  colorWeak: css`
-    color: ${theme.colors.text.secondary};
-  `,
-  marginTop: css`
-    margin-top: ${theme.spacing(3)};
-  `,
-});
-
-const updatePluginAndReload = async (pluginId: string, data: Partial<PluginMeta<AppPluginSettings>>) => {
-  try {
-    await updatePlugin(pluginId, data);
-
-    // Reloading the page as the changes made here wouldn't be propagated to the actual plugin otherwise.
-    // This is not ideal, however unfortunately currently there is no supported way for updating the plugin state.
-    window.location.reload();
-  } catch (e) {
-    console.error('Error while updating the plugin', e);
-  }
-};
-
-const updatePlugin = async (pluginId: string, data: Partial<PluginMeta>) => {
-  const response = await getBackendSrv().fetch({
-    url: `/api/plugins/${pluginId}/settings`,
-    method: 'POST',
-    data,
-  });
-
-  return lastValueFrom(response);
-};

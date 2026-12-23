@@ -1,15 +1,20 @@
 {
   "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
   "type": "app",
-  "name": "Keninduty",
+  "name": "KeninDuty",
   "id": "kenissonmelo-keninduty-app",
   "backend": true,
   "executable": "gpx_keninduty",
   "info": {
-    "keywords": ["app"],
-    "description": "",
+    "keywords": [
+      "on-call",
+      "alerting",
+      "phone",
+      "twilio"
+    ],
+    "description": "Phone calls for Grafana alerts. Speaks the alert to whoever is on call, with escalation.",
     "author": {
-      "name": "Kenissonmelo"
+      "name": "Kenisson Melo"
     },
     "logos": {
       "small": "img/logo.svg",
@@ -22,31 +27,39 @@
   "includes": [
     {
       "type": "page",
-      "name": "Page One",
-      "path": "/a/%PLUGIN_ID%/one",
+      "name": "Incidents",
+      "path": "/a/%PLUGIN_ID%/incidents",
       "addToNav": true,
+      "action": "kenissonmelo-keninduty-app.incidents:read",
       "defaultNav": true
     },
     {
       "type": "page",
-      "name": "Page Two",
-      "path": "/a/%PLUGIN_ID%/two",
+      "name": "On call",
+      "path": "/a/%PLUGIN_ID%/oncall",
       "addToNav": true,
-      "defaultNav": false
+      "action": "kenissonmelo-keninduty-app.incidents:read"
     },
     {
       "type": "page",
-      "name": "Page Three",
-      "path": "/a/%PLUGIN_ID%/three",
+      "name": "Teams & people",
+      "path": "/a/%PLUGIN_ID%/teams",
       "addToNav": true,
-      "defaultNav": false
+      "action": "kenissonmelo-keninduty-app.contacts:write"
     },
     {
       "type": "page",
-      "name": "Page Four",
-      "path": "/a/%PLUGIN_ID%/four",
+      "name": "Sources",
+      "path": "/a/%PLUGIN_ID%/sources",
       "addToNav": true,
-      "defaultNav": false
+      "action": "kenissonmelo-keninduty-app.contacts:write"
+    },
+    {
+      "type": "page",
+      "name": "Audit",
+      "path": "/a/%PLUGIN_ID%/audit",
+      "addToNav": true,
+      "action": "kenissonmelo-keninduty-app.settings:write"
     },
     {
       "type": "page",
@@ -58,7 +71,80 @@
     }
   ],
   "dependencies": {
-    "grafanaDependency": ">=13.2.0",
+    "grafanaDependency": ">=11.6.0",
     "plugins": []
+  },
+  "roles": [
+    {
+      "role": {
+        "name": "KeninDuty Viewer",
+        "description": "See incidents and who is on call",
+        "permissions": [
+          {
+            "action": "kenissonmelo-keninduty-app.incidents:read"
+          }
+        ]
+      },
+      "grants": [
+        "Viewer"
+      ]
+    },
+    {
+      "role": {
+        "name": "KeninDuty Editor",
+        "description": "Acknowledge, edit teams and receive alerts",
+        "permissions": [
+          {
+            "action": "kenissonmelo-keninduty-app.incidents:read"
+          },
+          {
+            "action": "kenissonmelo-keninduty-app.incidents:write"
+          },
+          {
+            "action": "kenissonmelo-keninduty-app.contacts:write"
+          },
+          {
+            "action": "kenissonmelo-keninduty-app.alerts:ingest"
+          }
+        ]
+      },
+      "grants": [
+        "Editor"
+      ]
+    },
+    {
+      "role": {
+        "name": "KeninDuty Admin",
+        "description": "Manage the plugin",
+        "permissions": [
+          {
+            "action": "kenissonmelo-keninduty-app.incidents:read"
+          },
+          {
+            "action": "kenissonmelo-keninduty-app.incidents:write"
+          },
+          {
+            "action": "kenissonmelo-keninduty-app.contacts:write"
+          },
+          {
+            "action": "kenissonmelo-keninduty-app.alerts:ingest"
+          },
+          {
+            "action": "kenissonmelo-keninduty-app.settings:write"
+          }
+        ]
+      },
+      "grants": [
+        "Admin"
+      ]
+    }
+  ],
+  "iam": {
+    "permissions": [
+      {
+        "action": "users.permissions:read",
+        "scope": "users:*"
+      }
+    ]
   }
 }

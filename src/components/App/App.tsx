@@ -1,23 +1,21 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AppRootProps } from '@grafana/data';
-import { ROUTES } from '../../constants';
-const PageOne = React.lazy(() => import('../../pages/PageOne'));
-const PageTwo = React.lazy(() => import('../../pages/PageTwo'));
-const PageThree = React.lazy(() => import('../../pages/PageThree'));
-const PageFour = React.lazy(() => import('../../pages/PageFour'));
 
-function App(props: AppRootProps) {
+const Incidents = React.lazy(() => import('../../pages/Incidents'));
+const OnCall = React.lazy(() => import('../../pages/OnCall'));
+const Teams = React.lazy(() => import('../../pages/Teams'));
+const Sources = React.lazy(() => import('../../pages/Sources'));
+const Audit = React.lazy(() => import('../../pages/Audit'));
+
+function App(_: AppRootProps) {
   return (
     <Routes>
-      <Route path={ROUTES.Two} element={<PageTwo />} />
-      <Route path={`${ROUTES.Three}/:id?`} element={<PageThree />} />
-
-      {/* Full-width page (this page will have no side navigation) */}
-      <Route path={ROUTES.Four} element={<PageFour />} />
-
-      {/* Default page */}
-      <Route path="*" element={<PageOne />} />
+      <Route path="oncall" element={<OnCall />} />
+      <Route path="teams" element={<Teams />} />
+      <Route path="sources" element={<Sources />} />
+      <Route path="audit" element={<Audit />} />
+      <Route path="*" element={<Incidents />} />
     </Routes>
   );
 }
