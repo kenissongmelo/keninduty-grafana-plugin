@@ -1,4 +1,4 @@
-import { hourly } from './hours';
+import { block, hourly } from './hours';
 import { ScheduleDay } from './types';
 
 const segment = (from: string, to: string, name: string) => ({ from, to, chain: [name], source: 'rotation' as const });
@@ -16,5 +16,12 @@ describe('hourly', () => {
 
   it('shows both when the hand over is in the middle of an hour', () => {
     expect(who(day, 18)).toEqual(['08:00 Bia', '18:30 Caio']);
+  });
+});
+
+describe('block', () => {
+  it('places a segment in the day column', () => {
+    expect(block({ from: '00:00', to: '24:00' }, 30)).toEqual({ top: 0, height: 720 });
+    expect(block({ from: '18:30', to: '24:00' }, 30)).toEqual({ top: 555, height: 165 });
   });
 });

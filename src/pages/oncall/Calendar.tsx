@@ -5,6 +5,8 @@ import { Badge, Button, Combobox, Stack, useStyles2 } from '@grafana/ui';
 import { api } from '../../api';
 import { Panel } from '../../components/ui';
 import { ScheduleDay } from '../../types';
+import TimeGrid from './TimeGrid';
+import { addDays } from './schedules';
 import { LoadError, useLoad } from '../shared';
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -16,22 +18,31 @@ export default function Calendar({ teams, version }: { teams: string[]; version:
   const s = useStyles2(styles);
   const [team, setTeam] = useState(teams[0] ?? '');
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  // 0 means the whole month; otherwise that many days, hour by hour
+  const [span, setSpan] = useState(7);
+  const [start, setStart] = useState(() => new Date());
+  const first = span ? start : month;
+  const days = span || new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   // version: reload after the schedule changes
   const load = useCallback(
     () =>
       api.get<ScheduleDay[]>(
-        `/schedule?${new URLSearchParams({ team, tz: TZ, from: isoDay(month), days: String(days), v: String(version) })}`
+        `/schedule?${new URLSearchParams({ team, tz: TZ, from: isoDay(first), days: String(days), v: String(version) })}`
       ),
-    [team, month, days, version]
+    [team, first, days, version]
   );
   const { data, error } = useLoad(load, 60000);
-  const move = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const move = (n: number) =>
+    span ? setStart(addDays(start, n * span)) : setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
   const uncovered = (data ?? []).filter((d) => d.segments.some((x) => x.chain.length === 0)).length;
 
   return (
     <Panel
-      title={month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+      title={
+        span
+          ? `${first.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })} – ${addDays(first, span - 1).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`
+          : month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+      }
       extra={
         <Stack direction="row" alignItems="center">
           {uncovered > 0 && (
@@ -43,41 +54,67 @@ export default function Calendar({ teams, version }: { teams: string[]; version:
             value={team}
             onChange={(o) => setTeam(o.value)}
           />
-          <Button variant="secondary" icon="angle-left" aria-label="Previous month" onClick={() => move(-1)} />
-          <Button variant="secondary" icon="angle-right" aria-label="Next month" onClick={() => move(1)} />
+          <Combobox
+            width={20}
+            options={[
+              { label: '1 day', value: 1 },
+              { label: '3 days', value: 3 },
+              { label: '7 days', value: 7 },
+              { label: '14 days', value: 14 },
+              { label: 'Month', value: 0 },
+            ]}
+            value={span}
+            onChange={(o) => setSpan(o.value)}
+          />
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setStart(new Date());
+              setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+            }}
+          >
+            Today
+          </Button>
+          <Button variant="secondary" icon="angle-left" aria-label="Previous" onClick={() => move(-1)} />
+          <Button variant="secondary" icon="angle-right" aria-label="Next" onClick={() => move(1)} />
         </Stack>
       }
     >
       <LoadError error={error} />
-      <div className={s.grid}>
-        {WEEKDAYS.map((d) => (
-          <div key={d} className={s.weekday}>
-            {d}
-          </div>
-        ))}
-        {Array.from({ length: (month.getDay() + 6) % 7 }, (_, i) => (
-          <div key={`blank${i}`} />
-        ))}
-        {data?.map((d) => (
-          <div key={d.day} className={d.day === isoDay(new Date()) ? s.today : s.day}>
-            <div className={s.number}>{Number(d.day.slice(8))}</div>
-            {d.segments.map((x) => (
-              <div
-                key={x.from}
-                className={x.chain.length === 0 ? s.gap : x.source === 'schedule' ? s.standby : s.rotation}
-                title={`${x.from}–${x.to}: ${x.chain.join(' → ') || 'nobody'}`}
-              >
-                {d.segments.length > 1 && <span>{x.from} </span>}
-                {x.chain.length === 0 ? 'No coverage' : x.chain[0]}
-                {x.chain.length > 1 && <span> +{x.chain.length - 1}</span>}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+      {span ? (
+        <TimeGrid days={data ?? []} />
+      ) : (
+        <div className={s.grid}>
+          {WEEKDAYS.map((d) => (
+            <div key={d} className={s.weekday}>
+              {d}
+            </div>
+          ))}
+          {Array.from({ length: (month.getDay() + 6) % 7 }, (_, i) => (
+            <div key={`blank${i}`} />
+          ))}
+          {data?.map((d) => (
+            <div key={d.day} className={d.day === isoDay(new Date()) ? s.today : s.day}>
+              <div className={s.number}>{Number(d.day.slice(8))}</div>
+              {d.segments.map((x) => (
+                <div
+                  key={x.from}
+                  className={x.chain.length === 0 ? s.gap : x.source === 'schedule' ? s.standby : s.rotation}
+                  title={`${x.from}–${x.to}: ${x.chain.join(' → ') || 'nobody'}`}
+                >
+                  {d.segments.length > 1 && <span>{x.from} </span>}
+                  {x.chain.length === 0 ? 'No coverage' : x.chain[0]}
+                  {x.chain.length > 1 && <span> +{x.chain.length - 1}</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
       <Stack direction="row">
-        <Badge color="blue" text="Stand-by period" />
-        <Badge color="green" text="Team rotation" />
+        {!span && <Badge color="blue" text="Stand-by period" />}
+        {!span && <Badge color="green" text="Team rotation" />}
+        {span > 0 && <Badge color="purple" text="One colour for each person" />}
         <Badge color="red" text="No coverage: nobody is called" />
       </Stack>
     </Panel>

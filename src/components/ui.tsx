@@ -47,16 +47,22 @@ export function Stat(props: { label: string; value: React.ReactNode; icon?: Icon
   );
 }
 
-const HUES = ['blue', 'purple', 'green', 'orange', 'red', 'yellow'];
+// No red: it means that nobody is covering.
+const HUES = ['blue', 'purple', 'green', 'orange', 'yellow'];
+
+/** A colour that is always the same for a name. */
+export function personColor(theme: GrafanaTheme2, name: string) {
+  const hash = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return theme.visualization.getColorByName(HUES[hash % HUES.length]);
+}
 
 /** Initials of a person on a colour that is always the same for that name. */
 export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   const s = useStyles2(styles);
   const theme = useTheme2();
-  const hash = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
   const words = name.trim().split(/\s+/);
   const initials = (words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '');
-  const background = theme.visualization.getColorByName(HUES[hash % HUES.length]);
+  const background = personColor(theme, name);
   return (
     <span
       className={s.avatar}

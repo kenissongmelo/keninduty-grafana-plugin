@@ -46,7 +46,7 @@ export default function OnCall() {
           <TabsBar>
             <Tab label="Hour by hour" active={tab === 'day'} onChangeTab={() => setTab('day')} />
             <Tab label="Week" active={tab === 'week'} onChangeTab={() => setTab('week')} />
-            <Tab label="Calendar" active={tab === 'calendar'} onChangeTab={() => setTab('calendar')} />
+            <Tab label="Calendar by hour" active={tab === 'calendar'} onChangeTab={() => setTab('calendar')} />
             <Tab
               label="Stand-by and absences"
               counter={data.shifts.length}
