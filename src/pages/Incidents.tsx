@@ -15,7 +15,7 @@ import {
   TabsBar,
 } from '@grafana/ui';
 import { TeamFilter, useTeamFilter } from '../components/TeamFilter';
-import { describeCall } from '../calls';
+import { countCalls, describeCall } from '../calls';
 import { inTeams } from '../teams';
 import { api, PLUGIN_ID } from '../api';
 import { Hero } from '../components/Hero';
@@ -246,21 +246,18 @@ export default function Incidents() {
                           <Badge text={s.label} color={s.color} icon={s.icon} />
                         </td>
                         <td>
-                          {i.calls?.length ? (
-                            i.calls.map((c, n) => {
-                              const look = describeCall(c.result, !!status.data?.pressOne);
-                              return (
-                                <div key={n} style={{ marginBottom: 4, whiteSpace: 'nowrap' }}>
-                                  <Badge text={look.text} color={look.color} icon={look.icon} />
-                                  <div style={{ opacity: 0.65, fontSize: 12 }}>
-                                    {c.person} · {new Date(c.at).toLocaleTimeString()}
-                                  </div>
+                          <strong>{countCalls(i.calls ?? [])}</strong>
+                          {i.calls?.map((c, n) => {
+                            const look = describeCall(c.result, !!status.data?.pressOne);
+                            return (
+                              <div key={n} style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
+                                <Badge text={look.text} color={look.color} icon={look.icon} />
+                                <div style={{ opacity: 0.65, fontSize: 12 }}>
+                                  {c.person} · {new Date(c.at).toLocaleTimeString()}
                                 </div>
-                              );
-                            })
-                          ) : (
-                            <span style={{ opacity: 0.65 }}>No call</span>
-                          )}
+                              </div>
+                            );
+                          })}
                         </td>
                         <td>
                           <strong>{i.alerts.map((a) => a.name).join(', ')}</strong>
