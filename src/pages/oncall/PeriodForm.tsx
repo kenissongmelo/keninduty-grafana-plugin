@@ -1,6 +1,6 @@
 import React from 'react';
 import { Combobox, Field, Input, MultiCombobox, Stack } from '@grafana/ui';
-import { Draft } from '../../periods';
+import { Draft, membersOnly, pickable } from '../../periods';
 import { FullConfig, ShiftKind } from '../../types';
 
 const KINDS: Array<{ value: ShiftKind; label: string }> = [
@@ -34,14 +34,21 @@ export default function PeriodForm({
           width={24}
           options={draft.kind === 'oncall' ? teams : [{ label: 'All teams', value: '' }, ...teams]}
           value={draft.kind === 'oncall' && !draft.team ? null : draft.team}
-          onChange={(o) => set({ team: o.value })}
+          onChange={(o) => set({ team: o.value, people: membersOnly(config, o.value, draft.people) })}
         />
       </Field>
       {draft.kind !== 'nocoverage' && (
-        <Field label={draft.kind === 'oncall' ? 'People, in escalation order' : 'People'}>
+        <Field
+          label={draft.kind === 'oncall' ? 'People, in escalation order' : 'People'}
+          description={
+            draft.team && !pickable(config, draft.team, []).length
+              ? 'This team has nobody. Add people to it in Teams & people.'
+              : undefined
+          }
+        >
           <MultiCombobox
             width={40}
-            options={config.people.map((p) => ({ label: p.name, value: p.id }))}
+            options={pickable(config, draft.team, draft.people).map((p) => ({ label: p.name, value: p.id }))}
             value={draft.people}
             onChange={(o) => set({ people: o.map((v) => v.value) })}
           />

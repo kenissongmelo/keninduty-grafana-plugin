@@ -1,4 +1,4 @@
-import { byPerson, findTeams, inTeams, pageOf } from './teams';
+import { byPerson, findTeams, inTeams, pageOf, findPeople } from './teams';
 
 const members = { infra: ['Ana', 'Bia'], db: ['Caio'], api: [] };
 
@@ -29,5 +29,34 @@ describe('byPerson', () => {
       { person: 'Bia', calls: 2, answered: 1 },
       { person: 'Ana', calls: 1, answered: 1 },
     ]);
+  });
+});
+
+describe('finding people among many', () => {
+  const teams = [
+    { name: 'infra', members: ['a'] },
+    { name: 'dados', members: ['a', 'b'] },
+    { name: '', members: ['c'] },
+  ];
+  const people = [
+    { id: 'a', name: 'Ana' },
+    { id: 'b', name: 'Bruno' },
+    { id: 'c', name: 'Caio' },
+    { id: 'd', name: '' },
+  ];
+  const found = (text: string) => findPeople(people, teams, text).map((x) => [x.person.id, x.teams]);
+
+  it('says which teams each person belongs to', () => {
+    expect(found('')).toEqual([
+      ['a', ['infra', 'dados']],
+      ['b', ['dados']],
+      ['c', []],
+      ['d', []],
+    ]);
+  });
+
+  it('searches by name or by team, and keeps a person still being typed', () => {
+    expect(found('bru').map(([id]) => id)).toEqual(['b', 'd']);
+    expect(found('dados').map(([id]) => id)).toEqual(['a', 'b', 'd']);
   });
 });

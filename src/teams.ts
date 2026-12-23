@@ -28,3 +28,22 @@ export function byPerson(list: Array<{ person: string; result: string }>) {
   }
   return [...counts.values()].sort((a, b) => b.calls - a.calls || a.person.localeCompare(b.person));
 }
+
+/** People matching a name or a team, each with the teams they belong to. */
+export function findPeople<P extends { id: string; name: string }>(
+  people: P[],
+  teams: Array<{ name: string; members: string[] }>,
+  text: string
+) {
+  const wanted = text.toLowerCase();
+  return (
+    people
+      .map((person, index) => ({
+        person,
+        index,
+        teams: teams.filter((t) => t.name && t.members.includes(person.id)).map((t) => t.name),
+      }))
+      // An unnamed person is one being typed: they stay visible.
+      .filter((x) => !x.person.name || `${x.person.name} ${x.teams.join(' ')}`.toLowerCase().includes(wanted))
+  );
+}

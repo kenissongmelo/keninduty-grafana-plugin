@@ -1,4 +1,4 @@
-import { draftAt, draftOf, removeDraft, saveDraft } from './periods';
+import { draftAt, draftOf, membersOnly, pickable, removeDraft, saveDraft } from './periods';
 import { Shift } from './types';
 
 const at = (local: string) => new Date(local).toISOString();
@@ -48,5 +48,38 @@ describe('uncovered slot', () => {
   it('opens the no coverage period behind it', () => {
     const gap: Shift = { ...standBy('g', '', 1), kind: 'nocoverage', team: '' };
     expect(draftAt([gap], 'infra', '2026-12-24', '18:00', '24:00', 'uncovered').ids).toEqual(['g']);
+  });
+});
+
+describe('who can be picked for a period', () => {
+  const config = {
+    teams: [
+      { name: 'infra', members: ['ana', 'bia'] },
+      { name: 'dados', members: ['caio'] },
+    ],
+    people: [
+      { id: 'ana', name: 'Ana' },
+      { id: 'bia', name: 'Bia' },
+      { id: 'caio', name: 'Caio' },
+    ],
+  };
+  const ids = (team: string, picked: string[] = []) => pickable(config, team, picked).map((p) => p.id);
+
+  it('offers only the members of the team', () => {
+    expect(ids('infra')).toEqual(['ana', 'bia']);
+    expect(ids('dados')).toEqual(['caio']);
+  });
+
+  it('offers everybody when the period applies to all teams', () => {
+    expect(ids('')).toEqual(['ana', 'bia', 'caio']);
+  });
+
+  it('keeps someone already picked, so that they can be removed', () => {
+    expect(ids('dados', ['ana'])).toEqual(['ana', 'caio']);
+  });
+
+  it('drops the picks that do not belong to a newly chosen team', () => {
+    expect(membersOnly(config, 'dados', ['ana', 'caio'])).toEqual(['caio']);
+    expect(membersOnly(config, '', ['ana', 'caio'])).toEqual(['ana', 'caio']);
   });
 });

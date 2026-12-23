@@ -3,7 +3,7 @@ import { PluginPage } from '@grafana/runtime';
 import { Alert, Button, Combobox, Field, Input, MultiCombobox, Stack, Tab, TabsBar, Pagination } from '@grafana/ui';
 import { api, errorText } from '../api';
 import { Panel } from '../components/ui';
-import { pageOf } from '../teams';
+import { findPeople, pageOf } from '../teams';
 import { Config, LANGUAGES, Person, Team } from '../types';
 import { LoadError, useLoad } from './shared';
 
@@ -33,6 +33,7 @@ function Editor({ initial }: { initial: Config }) {
   const [personSearch, setPersonSearch] = useState('');
   const [teamSearch, setTeamSearch] = useState('');
   const [teamPage, setTeamPage] = useState(1);
+  const [personPage, setPersonPage] = useState(1);
   const [message, setMessage] = useState<{ text: string; severity: 'success' | 'error' }>();
 
   const run = async (action: () => Promise<string>) => {
@@ -65,6 +66,8 @@ function Editor({ initial }: { initial: Config }) {
     10
   );
 
+  const listed = pageOf(findPeople(people, teams, personSearch), personPage, 10);
+
   return (
     <>
       <p>
@@ -82,14 +85,17 @@ function Editor({ initial }: { initial: Config }) {
           extra={
             <Input
               width={32}
-              placeholder="Find a person"
+              placeholder="Find by person or team"
               value={personSearch}
-              onChange={(e) => setPersonSearch(e.currentTarget.value)}
+              onChange={(e) => {
+                setPersonSearch(e.currentTarget.value);
+                setPersonPage(1);
+              }}
             />
           }
         >
-          {people.map((p, i) => (
-            <div key={p.id} hidden={!!p.name && !p.name.toLowerCase().includes(personSearch.toLowerCase())}>
+          {listed.items.map(({ person: p, index: i, teams: of }) => (
+            <div key={p.id}>
               <Stack direction="row" alignItems="flex-end">
                 <Field label="Name">
                   <Input value={p.name} onChange={(e) => person(i, { name: e.currentTarget.value })} />
@@ -104,6 +110,9 @@ function Editor({ initial }: { initial: Config }) {
                     value={p.language || null}
                     onChange={(o) => person(i, { language: o.value })}
                   />
+                </Field>
+                <Field label="Teams">
+                  <Input readOnly width={28} value={of.join(', ') || 'no team'} title={of.join(', ')} />
                 </Field>
                 <Field label="">
                   <Stack direction="row">
@@ -124,10 +133,17 @@ function Editor({ initial }: { initial: Config }) {
               </Stack>
             </div>
           ))}
+          {listed.pages > 1 && (
+            <Pagination currentPage={listed.page} numberOfPages={listed.pages} onNavigate={setPersonPage} />
+          )}
           <Button
             variant="secondary"
             icon="plus"
-            onClick={() => setPeople([...people, { id: newId(), name: '', phone: '', language: 'pt-BR' }])}
+            onClick={() => {
+              setPersonSearch('');
+              setPersonPage(Number.MAX_SAFE_INTEGER);
+              setPeople([...people, { id: newId(), name: '', phone: '', language: 'pt-BR' }]);
+            }}
           >
             Add person
           </Button>
