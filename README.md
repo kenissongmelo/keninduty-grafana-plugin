@@ -43,7 +43,7 @@ Na Twilio, habilite o país de destino em **Voice → Settings → Geo permissio
 ## Instalação
 
 ```bash
-git clone https://github.com/OWNER/keninduty-grafana-plugin
+git clone https://github.com/kenissongmelo/keninduty-grafana-plugin
 cd keninduty-grafana-plugin
 npm install
 npm run build
