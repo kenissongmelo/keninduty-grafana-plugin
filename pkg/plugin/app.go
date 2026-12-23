@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -29,6 +27,8 @@ var (
 )
 
 const tickEvery = 5 * time.Second
+
+const needsDatabase = "Set the PostgreSQL connection string in the KeninDuty configuration"
 
 // App is one app instance, that is, one organization.
 type App struct {
@@ -56,57 +56,32 @@ func NewApp(_ context.Context, app backend.AppInstanceSettings) (instancemgmt.In
 	if err != nil {
 		return nil, err
 	}
-	a := &App{settings: settings, engines: map[int64]*core.Engine{}, payloads: map[int64][]payload{}}
+	var db *store.SQL
 	if dsn := settings.PostgresDSN.Reveal(); dsn != "" {
-		a.store, err = store.OpenPostgres(dsn)
-		if err != nil {
+		if db, err = store.OpenPostgres(dsn); err != nil {
 			// Driver errors can echo the connection string.
 			return nil, errors.New("cannot connect to the configured postgres database")
 		}
-	} else {
-		dir, err := dataDir()
-		if err != nil {
-			return nil, err
-		}
-		if a.store, err = store.OpenSQLite(filepath.Join(dir, "keninduty.db")); err != nil {
-			return nil, err
-		}
 	}
+	return newApp(settings, db), nil
+}
+
+// newApp starts on an open database. Without one the plugin only says so, which
+// keeps its configuration page reachable.
+func newApp(settings Settings, db *store.SQL) *App {
+	a := &App{settings: settings, store: db, engines: map[int64]*core.Engine{}, payloads: map[int64][]payload{}}
 	a.mux = a.routes()
 	a.CallResourceHandler = httpadapter.New(a.mux)
 	ctx, cancel := context.WithCancel(context.Background())
 	a.stop = cancel
+	if db == nil {
+		a.halt = cancel
+		return a
+	}
 	a.done.Add(1)
 	go a.run(ctx)
 	a.halt = func() { cancel(); a.done.Wait() }
-	return a, nil
-}
-
-// dataDir picks a directory that survives plugin upgrades.
-func dataDir() (string, error) {
-	dir := os.Getenv("KENINDUTY_DATA_DIR")
-	if dir == "" {
-		if base := os.Getenv("GF_PATHS_DATA"); base != "" {
-			dir = filepath.Join(base, "keninduty")
-		}
-	}
-	if dir == "" {
-		// Standard layout: <data>/plugins/<plugin id>/<executable>.
-		if exe, err := os.Executable(); err == nil {
-			plugins := filepath.Dir(filepath.Dir(exe))
-			if filepath.Base(plugins) == "plugins" {
-				dir = filepath.Join(filepath.Dir(plugins), "keninduty")
-			}
-		}
-	}
-	if dir == "" {
-		base, err := os.UserConfigDir()
-		if err != nil {
-			return "", errors.New("no data directory: set KENINDUTY_DATA_DIR or configure postgres")
-		}
-		dir = filepath.Join(base, "keninduty")
-	}
-	return dir, os.MkdirAll(dir, 0o700)
+	return a
 }
 
 // engine returns the engine of an organization, creating it on first use.
@@ -228,12 +203,17 @@ func (a *App) tick(ctx context.Context) {
 func (a *App) Dispose() {
 	a.stop()
 	a.done.Wait()
-	_ = a.store.Close()
+	if a.store != nil {
+		_ = a.store.Close()
+	}
 }
 
 // CheckHealth also wakes the engine of the organization, so that work pending
 // from before a restart is resumed.
 func (a *App) CheckHealth(ctx context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	if a.store == nil {
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: needsDatabase}, nil
+	}
 	a.engine(req.PluginContext.OrgID) //nolint:staticcheck // OSS identifies organizations by ID
 	msg := "ok"
 	if a.settings.DryRun {

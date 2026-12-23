@@ -6,3 +6,5 @@ apps:
     disabled: false
     jsonData:
       dryRun: true
+    secureJsonData:
+      postgresDsn: 'postgres://postgres@postgres:5432/keninduty?sslmode=disable'

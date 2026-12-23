@@ -7,7 +7,7 @@ export const SECRET_FIELDS = [
   ['bucketAccessKey', 'Bucket access key'],
   ['bucketSecretKey', 'Bucket secret key'],
   ['grafanaHmacSecret', 'Webhook HMAC secret'],
-  ['postgresDsn', 'PostgreSQL connection string (high availability)'],
+  ['postgresDsn', 'PostgreSQL connection string (required)'],
 ] as const;
 
 /**

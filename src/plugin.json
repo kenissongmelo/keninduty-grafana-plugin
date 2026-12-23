@@ -20,7 +20,12 @@
       "small": "img/logo.svg",
       "large": "img/logo.svg"
     },
-    "screenshots": [],
+    "screenshots": [
+      { "name": "Overview", "path": "img/screenshots/overview.png" },
+      { "name": "Alerts and routing", "path": "img/screenshots/routing.png" },
+      { "name": "On-call calendar", "path": "img/screenshots/calendar.png" },
+      { "name": "Teams", "path": "img/screenshots/teams.png" }
+    ],
     "version": "%VERSION%",
     "updated": "%TODAY%"
   },

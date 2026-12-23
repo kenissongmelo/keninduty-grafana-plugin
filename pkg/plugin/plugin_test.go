@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/kenissonmelo/keninduty/pkg/core/store/storetest"
 
 	"github.com/kenissonmelo/keninduty/pkg/core"
 	"github.com/kenissonmelo/keninduty/pkg/core/source"
@@ -46,12 +47,15 @@ func TestSettingsDefaults(t *testing.T) {
 }
 
 func testApp(t *testing.T, jsonData string, secrets map[string]string) *App {
-	t.Setenv("KENINDUTY_DATA_DIR", t.TempDir())
-	inst, err := NewApp(context.Background(), backend.AppInstanceSettings{JSONData: []byte(jsonData), DecryptedSecureJSONData: secrets})
+	settings, err := LoadSettings(backend.AppInstanceSettings{JSONData: []byte(jsonData), DecryptedSecureJSONData: secrets})
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := inst.(*App)
+	db, err := storetest.Open(t, t.TempDir()+"/k.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(settings, db)
 	t.Cleanup(a.Dispose)
 	return a
 }

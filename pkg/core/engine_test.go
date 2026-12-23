@@ -12,6 +12,7 @@ import (
 	"github.com/kenissonmelo/keninduty/pkg/core"
 	"github.com/kenissonmelo/keninduty/pkg/core/message"
 	"github.com/kenissonmelo/keninduty/pkg/core/store"
+	"github.com/kenissonmelo/keninduty/pkg/core/store/storetest"
 )
 
 type fakeCalls struct {
@@ -53,7 +54,7 @@ type rig struct {
 }
 
 func newRig(t *testing.T) *rig {
-	s, err := store.OpenSQLite(filepath.Join(t.TempDir(), "k.db"))
+	s, err := storetest.Open(t, filepath.Join(t.TempDir(), "k.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

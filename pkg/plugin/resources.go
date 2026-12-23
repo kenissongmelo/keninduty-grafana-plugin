@@ -48,6 +48,10 @@ func (a *App) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	handle := func(pattern, action string, h func(w http.ResponseWriter, r *http.Request, org int64)) {
 		mux.HandleFunc(pattern, a.auth.require(action, func(w http.ResponseWriter, r *http.Request) {
+			if a.store == nil {
+				http.Error(w, `{"error":"`+needsDatabase+`"}`, http.StatusServiceUnavailable)
+				return
+			}
 			org := backend.PluginConfigFromContext(r.Context()).OrgID //nolint:staticcheck // OSS identifies organizations by ID
 			a.engine(org)
 			h(w, r, org)

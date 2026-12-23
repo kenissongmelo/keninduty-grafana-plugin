@@ -21,6 +21,7 @@ Plugin de app para o Grafana que **liga para quem está de plantão** quando um 
 |---|---|
 | Grafana 11.6 ou mais novo (testado em 11.6.0, 12.0.0, 13.1 e 13.4.1) | rodar o plugin |
 | Acesso para instalar plugin e reiniciar o Grafana | instalação |
+| PostgreSQL (um banco e um usuário próprios) | guardar times, escalas e histórico |
 | Conta Twilio com um número de voz | ligações |
 | Node 24, Go (versão do `go.mod`) e [Mage](https://magefile.org) | compilar |
 | Conta de serviço do Google ou chave do ElevenLabs, e um bucket | só para vozes externas |
@@ -48,7 +49,18 @@ allow_loading_unsigned_plugins = kenissonmelo-keninduty-app
 
 ou a variável `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=kenissonmelo-keninduty-app`. No Helm, coloque em `grafana.ini.plugins` e mantenha no repositório de GitOps, senão o próximo `helm upgrade` remove.
 
-A pasta de plugins e a pasta de dados precisam ficar em volume persistente.
+A pasta de plugins precisa ficar em volume persistente.
+
+### Banco de dados
+
+```sql
+CREATE USER keninduty PASSWORD 'uma-senha-forte';
+CREATE DATABASE keninduty OWNER keninduty;
+```
+
+A conexão vai na tela de configuração: `postgres://keninduty:SENHA@host:5432/keninduty?sslmode=require`. As tabelas são criadas sozinhas.
+
+**Vindo de uma versão com SQLite:** antes de atualizar, use **On call → Import / export** para exportar pessoas, times e escala, e importe depois. O histórico de incidentes não é migrado, e as regras de alerta precisam ser marcadas de novo.
 
 **Atualização:** substitua a pasta e reinicie o Grafana. Sem reiniciar, ele responde 404 para arquivos que não existiam quando subiu.
 
@@ -62,6 +74,7 @@ npm run build && mage buildAll && docker compose up
 
 Em **Administration → Plugins → KeninDuty → Configuration** (somente Admin):
 
+0. **PostgreSQL connection string** (campo em **Secrets**). Sem ela o plugin só avisa que falta o banco.
 1. **Twilio:** Account SID, Auth Token e número de origem.
 2. **Allowed phone prefixes:** por exemplo `+55`. Vazio libera qualquer país.
 3. **Daily call limit:** teto de ligações por dia (padrão 50).
@@ -149,7 +162,7 @@ Visitante anônimo não vê nada do plugin.
 
 ## Dados
 
-SQLite na pasta de dados do Grafana (ou em `KENINDUTY_DATA_DIR`). Para várias réplicas do Grafana, informe uma conexão PostgreSQL.
+PostgreSQL. O plugin não lê arquivos nem variáveis de ambiente.
 
 ## Problemas comuns
 
@@ -160,13 +173,14 @@ SQLite na pasta de dados do Grafana (ou em `KENINDUTY_DATA_DIR`). Para várias r
 | Menu não aparece | O plugin precisa estar ativado. Fica em **More apps → KeninDuty**. |
 | `No route` no incidente | Falta o label `team`, o time não tem membros ou o período está sem cobertura. |
 | `phone prefix not allowed` | Ajuste **Allowed phone prefixes**. |
+| `Set the PostgreSQL connection string` | Falta o banco na configuração. |
 | Nenhum alerta chega | Confira a rota na notification policy. |
 
 ## Limitações
 
 - Depois de reiniciar o Grafana, ligações pendentes só voltam quando o plugin recebe uma requisição. Aponte um monitor para `/api/plugins/kenissonmelo-keninduty-app/health`.
 - Desative o plugin pela aba **Configuration**; antes, ligue o dry run.
-- Alertas do Prometheus Alertmanager, PostgreSQL com várias réplicas, ElevenLabs e "tecle 1" ainda não foram testados em produção.
+- Alertas do Prometheus Alertmanager, várias réplicas do Grafana, ElevenLabs e "tecle 1" ainda não foram testados em produção.
 - A integração com uma API externa de plantão **não está implementada**; veja o [contrato proposto](docs/api-de-plantao.md).
 
 ## Desenvolvimento

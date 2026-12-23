@@ -16,9 +16,9 @@ func twoTeams(r *rig, rules ...core.Rule) {
 	}
 	err = r.store.PutConfig(context.Background(), 1, core.Config{
 		Version: old.Version,
-		People: []core.Person{{ID: "a", Name: "Ana", Phone: "+5511900000001"}, {ID: "b", Name: "Bia", Phone: "+5511900000002"}},
-		Teams:  []core.Team{{Name: "infra", Members: []string{"a"}}, {Name: "db", Members: []string{"b"}}},
-		Rules:  rules,
+		People:  []core.Person{{ID: "a", Name: "Ana", Phone: "+5511900000001"}, {ID: "b", Name: "Bia", Phone: "+5511900000002"}},
+		Teams:   []core.Team{{Name: "infra", Members: []string{"a"}}, {Name: "db", Members: []string{"b"}}},
+		Rules:   rules,
 	})
 	if err != nil {
 		r.t.Fatal(err)

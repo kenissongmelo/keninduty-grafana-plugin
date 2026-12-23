@@ -3,3 +3,17 @@ services:
     extends:
       file: .config/docker-compose-base.yaml
       service: grafana
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Throwaway database of the test environment; it is not reachable from outside.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: keninduty
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d keninduty']
+      interval: 2s
+      retries: 30

@@ -14,11 +14,11 @@ Phone calls for your Grafana alerts. KeninDuty speaks the alert to whoever is on
 
 ## Compatibility
 
-Grafana 11.6 or newer. Tested on 11.6.0, 12.0.0 and 13.4.1.
+Grafana 11.6 or newer and a PostgreSQL database. Tested on 11.6.0, 12.0.0 and 13.4.1.
 
 ## Getting started
 
-1. **Configure.** Enter your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so nothing is called yet.
+1. **Configure.** Enter the PostgreSQL connection string, your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so nothing is called yet.
 2. **Add people and teams** in *Teams & people*. The team name must equal the `team` label of your alerts.
 3. **Connect alerting.** In *Sources*, select **Create contact point**, then use the `KeninDuty` contact point in a notification policy.
 4. **Test.** Fire a test alert and follow it in *Incidents*. When it looks right, turn dry run off.
@@ -55,7 +55,7 @@ Deploy `twilio-function/ack.protected.js` from the repository as a Twilio Functi
 
 - Keys are stored by Grafana as secure settings and are never returned to the browser.
 - Phone numbers are masked in the panel and in logs. **Export** includes them, and requires edit permission.
-- Data lives in SQLite in the Grafana data directory. For several Grafana replicas, set a PostgreSQL connection string.
+- Data lives in your PostgreSQL database, which several Grafana replicas can share. The plugin reads no files and no environment variables. Use a database user of its own.
 - No telemetry.
 
 ## Limits

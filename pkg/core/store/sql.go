@@ -1,4 +1,4 @@
-// Package store persists engine state in SQLite or PostgreSQL.
+// Package store persists engine state in a SQL database.
 package store
 
 import (
@@ -11,7 +11,6 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // postgres driver
-	_ "modernc.org/sqlite"             // sqlite driver
 
 	"github.com/kenissonmelo/keninduty/pkg/core"
 )
@@ -40,14 +39,9 @@ CREATE TABLE IF NOT EXISTS counters (k TEXT PRIMARY KEY, n BIGINT);
 CREATE TABLE IF NOT EXISTS audit (org BIGINT, at BIGINT, body TEXT);
 `
 
-// OpenSQLite opens a single replica store in a local file.
-func OpenSQLite(path string) (*SQL, error) {
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	return migrate(&SQL{db: db})
+// New wraps an open database and creates the tables it lacks.
+func New(db *sql.DB, postgres bool) (*SQL, error) {
+	return migrate(&SQL{db: db, postgres: postgres})
 }
 
 // OpenPostgres opens a store shared by several Grafana replicas.
