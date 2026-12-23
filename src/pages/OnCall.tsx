@@ -4,6 +4,7 @@ import { Alert, EmptyState, LinkButton, Tab, TabsBar } from '@grafana/ui';
 import { api, errorText, PLUGIN_ID } from '../api';
 import { Config, full, FullConfig } from '../types';
 import Calendar from './oncall/Calendar';
+import Day from './oncall/Day';
 import Periods from './oncall/Periods';
 import Sheets from './oncall/Sheets';
 import Week from './oncall/Week';
@@ -13,7 +14,7 @@ const load = () => api.get<Config>('/config').then(full);
 
 export default function OnCall() {
   const { data, error, reload } = useLoad(load);
-  const [tab, setTab] = useState<'week' | 'calendar' | 'periods' | 'sheets'>('week');
+  const [tab, setTab] = useState<'day' | 'week' | 'calendar' | 'periods' | 'sheets'>('day');
   const [failure, setFailure] = useState('');
   // The server enforces permissions; this only hides what would be refused.
   const canEdit = grafana.bootData.user.orgRole !== 'Viewer';
@@ -43,7 +44,8 @@ export default function OnCall() {
       {data && (
         <>
           <TabsBar>
-            <Tab label="All teams" active={tab === 'week'} onChangeTab={() => setTab('week')} />
+            <Tab label="Hour by hour" active={tab === 'day'} onChangeTab={() => setTab('day')} />
+            <Tab label="Week" active={tab === 'week'} onChangeTab={() => setTab('week')} />
             <Tab label="Calendar" active={tab === 'calendar'} onChangeTab={() => setTab('calendar')} />
             <Tab
               label="Stand-by and absences"
@@ -53,6 +55,7 @@ export default function OnCall() {
             />
             {canEdit && <Tab label="Import / export" active={tab === 'sheets'} onChangeTab={() => setTab('sheets')} />}
           </TabsBar>
+          {tab === 'day' && data.teams.length > 0 && <Day teams={data.teams.map((t) => t.name)} />}
           {tab === 'week' && data.teams.length > 0 && <Week teams={data.teams.map((t) => t.name)} />}
           {tab === 'calendar' && data.teams.length > 0 && (
             <Calendar teams={data.teams.map((t) => t.name)} version={data.version} />

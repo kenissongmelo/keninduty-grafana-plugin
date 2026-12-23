@@ -1,34 +1,14 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { Badge, Button, Input, Stack } from '@grafana/ui';
-import { api } from '../../api';
 import { Panel } from '../../components/ui';
-import { ScheduleDay } from '../../types';
-import { LoadError, useLoad } from '../shared';
-
-const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const pad = (n: number) => String(n).padStart(2, '0');
-const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+import { LoadError } from '../shared';
+import { addDays, useSchedules } from './schedules';
 
 /** Every team side by side for seven days, each with its own escalation order. */
 export default function Week({ teams }: { teams: string[] }) {
   const [first, setFirst] = useState(() => addDays(new Date(), 0));
   const [search, setSearch] = useState('');
-  // teams is rebuilt on every render; only its names matter
-  const names = teams.join('\n');
-  const load = useCallback(
-    () =>
-      Promise.all(
-        names.split('\n').map(async (team) => ({
-          team,
-          days: await api.get<ScheduleDay[]>(
-            `/schedule?${new URLSearchParams({ team, tz: TZ, from: isoDay(first), days: '7' })}`
-          ),
-        }))
-      ),
-    [names, first]
-  );
-  const { data, error } = useLoad(load);
+  const { data, error } = useSchedules(teams, first, 7);
   const shown = (data ?? []).filter((t) =>
     `${t.team} ${t.days.flatMap((d) => d.segments.flatMap((x) => x.chain)).join(' ')}`
       .toLowerCase()
