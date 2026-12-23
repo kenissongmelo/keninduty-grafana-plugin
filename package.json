@@ -33,6 +33,7 @@
     "@types/react-dom": "^18.3.0",
     "@typescript-eslint/eslint-plugin": "^8.38.0",
     "@typescript-eslint/parser": "^8.38.0",
+    "ajv": "^8.17.1",
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.0",
     "diagnostics-webpack-plugin": "^1.0.1",
@@ -62,8 +63,7 @@
     "webpack-cli": "^6.0.0",
     "webpack-livereload-plugin": "^3.0.2",
     "webpack-subresource-integrity": "^5.1.0",
-    "webpack-virtual-modules": "^0.6.2",
-    "ajv": "^8.17.1"
+    "webpack-virtual-modules": "^0.6.2"
   },
   "engines": {
     "node": ">=24.5"
@@ -72,12 +72,15 @@
     "@emotion/css": "11.10.6",
     "@grafana/data": "11.6.0",
     "@grafana/runtime": "11.6.0",
-    "@grafana/ui": "11.6.0",
     "@grafana/schema": "11.6.0",
+    "@grafana/ui": "11.6.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "react-router-dom": "^6.22.0",
     "rxjs": "7.8.1"
   },
-  "packageManager": "npm@11.19.0"
+  "packageManager": "npm@11.19.0",
+  "overrides": {
+    "parse5": "8.1.1"
+  }
 }
