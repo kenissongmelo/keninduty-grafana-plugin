@@ -4,7 +4,7 @@ Requirements: Go (see go.mod), Node 24, Mage, and Docker or a local Grafana.
 
     npm install --legacy-peer-deps
     npm run build && mage -v
-    go test -race ./pkg/... && npm run test:ci && node --test twilio-function/
+    go test -race ./pkg/... && npm run test:ci && node --test twilio-function/*.test.js
     docker compose up
 
 The tests use SQLite files. To run them against PostgreSQL:
