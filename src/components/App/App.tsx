@@ -2,11 +2,11 @@ import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { AppRootProps } from '@grafana/data';
 
-const Incidents = React.lazy(() => import('../../pages/Incidents'));
-const OnCall = React.lazy(() => import('../../pages/OnCall'));
-const Teams = React.lazy(() => import('../../pages/Teams'));
-const Sources = React.lazy(() => import('../../pages/Sources'));
-const Audit = React.lazy(() => import('../../pages/Audit'));
+import Incidents from '../../pages/Incidents';
+import OnCall from '../../pages/OnCall';
+import Teams from '../../pages/Teams';
+import Sources from '../../pages/Sources';
+import Audit from '../../pages/Audit';
 
 function App(_: AppRootProps) {
   return (

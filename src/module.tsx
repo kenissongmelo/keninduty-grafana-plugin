@@ -1,17 +1,9 @@
-import React, { Suspense, lazy } from 'react';
 import { AppPlugin } from '@grafana/data';
-import { LoadingPlaceholder } from '@grafana/ui';
-import type { AppConfigProps } from './components/AppConfig/AppConfig';
+import App from './components/App/App';
+import AppConfig from './components/AppConfig/AppConfig';
 
-const App = lazy(() => import('./components/App/App'));
-const LazyAppConfig = lazy(() => import('./components/AppConfig/AppConfig'));
-
-const AppConfig = (props: AppConfigProps) => (
-  <Suspense fallback={<LoadingPlaceholder text="" />}>
-    <LazyAppConfig {...props} />
-  </Suspense>
-);
-
+// Everything ships in module.js. Grafana serves only the files that existed
+// when it started, so lazy chunks break when the plugin is updated in place.
 export const plugin = new AppPlugin<{}>().setRootPage(App).addConfigPage({
   title: 'Configuration',
   icon: 'cog',
