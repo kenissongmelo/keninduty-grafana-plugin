@@ -64,7 +64,7 @@ var (
 )
 
 func call(a *App, user *backend.User, org int64, method, path, body string, headers ...string) *httptest.ResponseRecorder {
-	ctx := backend.WithPluginContext(context.Background(), backend.PluginContext{OrgID: org, User: user})
+	ctx := backend.WithPluginContext(context.Background(), backend.PluginContext{OrgID: org, User: user}) //nolint:staticcheck // matches production code
 	req := httptest.NewRequest(method, path, strings.NewReader(body)).WithContext(ctx)
 	for i := 0; i+1 < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])

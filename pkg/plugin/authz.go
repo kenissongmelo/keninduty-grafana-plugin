@@ -10,6 +10,7 @@ import (
 	"github.com/grafana/authlib/cache"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/config"
 )
 
 const pluginID = "kenissonmelo-keninduty-app"
@@ -38,7 +39,7 @@ type authorizer struct {
 }
 
 func (a *authorizer) rbac(ctx context.Context) *authz.EnforcementClientImpl {
-	cfg := backend.GrafanaConfigFromContext(ctx)
+	cfg := config.GrafanaConfigFromContext(ctx)
 	token, err := cfg.PluginAppClientSecret()
 	if err != nil || token == "" {
 		return nil

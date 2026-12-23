@@ -51,7 +51,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close() })
+	t.Cleanup(func() { _ = s.Close() })
 	r := &rig{t: t, store: s, calls: &fakeCalls{}, now: time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)}
 	r.opts = core.Options{Org: 1, DailyLimit: 50, Now: func() time.Time { return r.now }}
 	err = s.PutConfig(context.Background(), 1, core.Config{

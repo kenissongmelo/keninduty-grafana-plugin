@@ -203,7 +203,7 @@ func (a *App) Dispose() {
 // CheckHealth also wakes the engine of the organization, so that work pending
 // from before a restart is resumed.
 func (a *App) CheckHealth(ctx context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
-	a.engine(req.PluginContext.OrgID)
+	a.engine(req.PluginContext.OrgID) //nolint:staticcheck // OSS identifies organizations by ID
 	msg := "ok"
 	if a.settings.DryRun {
 		msg = "ok (dry run: no calls are placed)"
