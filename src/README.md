@@ -10,6 +10,10 @@ Phone calls for your Grafana alerts. KeninDuty speaks the alert to whoever is on
 - External JSON webhooks next to Grafana Alerting.
 - Optional Google Cloud or ElevenLabs voices, and "press 1 to acknowledge".
 
+## Compatibility
+
+Grafana 11.6 or newer. Tested on 11.6.0, 12.0.0 and 13.4.1.
+
 ## Getting started
 
 1. **Configure.** Enter your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so nothing is called yet.
