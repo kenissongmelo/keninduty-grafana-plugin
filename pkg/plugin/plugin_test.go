@@ -87,6 +87,8 @@ func TestRoutesEnforceActions(t *testing.T) {
 		want         int
 	}{
 		{nil, "GET", "/incidents", "", 401},
+		{&backend.User{Role: "Viewer"}, "GET", "/incidents", "", 401},
+		{&backend.User{Role: "Viewer"}, "GET", "/config", "", 401},
 		{viewer, "GET", "/incidents", "", 200},
 		{viewer, "GET", "/config", "", 200},
 		{viewer, "PUT", "/config", teamBody, 403},

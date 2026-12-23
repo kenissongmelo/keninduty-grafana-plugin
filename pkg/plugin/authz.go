@@ -85,7 +85,8 @@ func (a *authorizer) allowed(r *http.Request, user *backend.User, action string)
 func (a *authorizer) require(action string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := backend.PluginConfigFromContext(r.Context()).User
-		if user == nil {
+		// Anonymous visitors have no login and never see on-call data.
+		if user == nil || user.Login == "" {
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
