@@ -15,6 +15,7 @@ import {
   TabsBar,
 } from '@grafana/ui';
 import { TeamFilter, useTeamFilter } from '../components/TeamFilter';
+import { describeCall } from '../calls';
 import { inTeams } from '../teams';
 import { api, PLUGIN_ID } from '../api';
 import { Hero } from '../components/Hero';
@@ -29,7 +30,7 @@ import { LoadError, useLoad } from './shared';
 const STATES: Record<string, { label: string; color: BadgeColor; icon: 'clock-nine' | 'bell' | 'check' | 'times' }> = {
   pending: { label: 'Waiting', color: 'orange', icon: 'clock-nine' },
   calling: { label: 'Calling', color: 'blue', icon: 'bell' },
-  delivered: { label: 'Answered', color: 'green', icon: 'check' },
+  delivered: { label: 'Call done', color: 'blue', icon: 'check' },
   acked: { label: 'Acknowledged', color: 'green', icon: 'check' },
   resolved: { label: 'Resolved', color: 'green', icon: 'check' },
   failed: { label: 'Failed', color: 'red', icon: 'times' },
@@ -164,7 +165,7 @@ export default function Incidents() {
         </Panel>
         <Grid>
           <Stat label="Open" icon="exclamation-triangle" accent="orange" value={stats?.open ?? '–'} />
-          <Stat label="Answered" icon="check" accent="green" value={stats?.answered ?? '–'} />
+          <Stat label="Picked up" icon="check" accent="green" value={stats?.answered ?? '–'} />
           <Stat label="Failed or unrouted" icon="times" accent="red" value={stats?.problems ?? '–'} />
           <Stat
             label="Time to answer"
@@ -227,6 +228,7 @@ export default function Incidents() {
               <thead>
                 <tr>
                   <th>State</th>
+                  <th>Call</th>
                   <th>Alert</th>
                   <th>Team</th>
                   <th>When</th>
@@ -242,6 +244,23 @@ export default function Incidents() {
                       <tr>
                         <td>
                           <Badge text={s.label} color={s.color} icon={s.icon} />
+                        </td>
+                        <td>
+                          {i.calls?.length ? (
+                            i.calls.map((c, n) => {
+                              const look = describeCall(c.result, !!status.data?.pressOne);
+                              return (
+                                <div key={n} style={{ marginBottom: 4, whiteSpace: 'nowrap' }}>
+                                  <Badge text={look.text} color={look.color} icon={look.icon} />
+                                  <div style={{ opacity: 0.65, fontSize: 12 }}>
+                                    {c.person} · {new Date(c.at).toLocaleTimeString()}
+                                  </div>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <span style={{ opacity: 0.65 }}>No call</span>
+                          )}
                         </td>
                         <td>
                           <strong>{i.alerts.map((a) => a.name).join(', ')}</strong>
@@ -265,7 +284,7 @@ export default function Incidents() {
                       </tr>
                       {open === i.id && (
                         <tr>
-                          <td colSpan={6}>
+                          <td colSpan={7}>
                             {i.alerts.map((a, n) => a.summary && <p key={n}>{a.summary}</p>)}
                             {i.events.map((e, n) => (
                               <div key={n}>

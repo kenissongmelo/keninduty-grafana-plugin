@@ -48,6 +48,7 @@ export interface Incident {
   createdAt: string;
   alerts: Array<{ name: string; summary: string; severity: string; source: string; status: string }>;
   events: Array<{ at: string; text: string }>;
+  calls?: Array<{ at: string; person: string; result: string }>;
 }
 
 export interface Status {
