@@ -224,78 +224,79 @@ export default function Incidents() {
             </EmptyState>
           )}
           {shown.length > 0 && (
-            <table className="filter-table">
-              <thead>
-                <tr>
-                  <th>State</th>
-                  <th>Call</th>
-                  <th>Alert</th>
-                  <th>Team</th>
-                  <th>When</th>
-                  <th>Details</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((i) => {
-                  const s = STATES[i.state] ?? STATES.pending;
-                  return (
-                    <React.Fragment key={i.id}>
-                      <tr>
-                        <td>
-                          <Badge text={s.label} color={s.color} icon={s.icon} />
-                        </td>
-                        <td>
-                          <strong>{countCalls(i.calls ?? [])}</strong>
-                          {i.calls?.map((c, n) => {
-                            const look = describeCall(c.result, !!status.data?.pressOne);
-                            return (
-                              <div key={n} style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
-                                <Badge text={look.text} color={look.color} icon={look.icon} />
-                                <div style={{ opacity: 0.65, fontSize: 12 }}>
-                                  {c.person} · {new Date(c.at).toLocaleTimeString()}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </td>
-                        <td>
-                          <strong>{i.alerts.map((a) => a.name).join(', ')}</strong>
-                          <div style={{ opacity: 0.65, fontSize: 12 }}>{i.alerts[0]?.summary}</div>
-                        </td>
-                        <td>{i.team || '(no team label)'}</td>
-                        <td>{new Date(i.createdAt).toLocaleString()}</td>
-                        <td>{i.reason}</td>
-                        <td>
-                          <Stack direction="row" justifyContent="flex-end">
-                            <Button size="sm" variant="secondary" onClick={() => setOpen(open === i.id ? '' : i.id)}>
-                              Timeline
-                            </Button>
-                            {i.state !== 'acked' && i.state !== 'resolved' && (
-                              <Button size="sm" onClick={() => ack(i.id)}>
-                                Acknowledge
-                              </Button>
-                            )}
-                          </Stack>
-                        </td>
-                      </tr>
-                      {open === i.id && (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="filter-table">
+                <thead>
+                  <tr>
+                    <th>State</th>
+                    <th>Call</th>
+                    <th>Alert</th>
+                    <th>Team</th>
+                    <th>When</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((i) => {
+                    const s = STATES[i.state] ?? STATES.pending;
+                    return (
+                      <React.Fragment key={i.id}>
                         <tr>
-                          <td colSpan={7}>
-                            {i.alerts.map((a, n) => a.summary && <p key={n}>{a.summary}</p>)}
-                            {i.events.map((e, n) => (
-                              <div key={n}>
-                                {new Date(e.at).toLocaleTimeString()} · {e.text}
-                              </div>
-                            ))}
+                          <td>
+                            <Badge text={s.label} color={s.color} icon={s.icon} />
+                          </td>
+                          <td>
+                            <strong>{countCalls(i.calls ?? [])}</strong>
+                            {i.calls?.map((c, n) => {
+                              const look = describeCall(c.result, !!status.data?.pressOne);
+                              return (
+                                <div key={n} style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
+                                  <Badge text={look.text} color={look.color} icon={look.icon} />
+                                  <div style={{ opacity: 0.65, fontSize: 12 }}>
+                                    {c.person} · {new Date(c.at).toLocaleTimeString()}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </td>
+                          <td>
+                            <strong>{i.alerts.map((a) => a.name).join(', ')}</strong>
+                            <div style={{ opacity: 0.65, fontSize: 12 }}>{i.alerts[0]?.summary}</div>
+                            {i.reason && <div style={{ fontSize: 12 }}>{i.reason}</div>}
+                          </td>
+                          <td>{i.team || '(no team label)'}</td>
+                          <td>{new Date(i.createdAt).toLocaleString()}</td>
+                          <td>
+                            <Stack direction="row" justifyContent="flex-end">
+                              <Button size="sm" variant="secondary" onClick={() => setOpen(open === i.id ? '' : i.id)}>
+                                Timeline
+                              </Button>
+                              {i.state !== 'acked' && i.state !== 'resolved' && (
+                                <Button size="sm" onClick={() => ack(i.id)}>
+                                  Acknowledge
+                                </Button>
+                              )}
+                            </Stack>
                           </td>
                         </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
+                        {open === i.id && (
+                          <tr>
+                            <td colSpan={6}>
+                              {i.alerts.map((a, n) => a.summary && <p key={n}>{a.summary}</p>)}
+                              {i.events.map((e, n) => (
+                                <div key={n}>
+                                  {new Date(e.at).toLocaleTimeString()} · {e.text}
+                                </div>
+                              ))}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
           {(data?.total ?? 0) > PAGE_SIZE && (
             <Pagination
