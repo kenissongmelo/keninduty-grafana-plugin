@@ -1,0 +1,78 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// Incident states.
+const (
+	StatePending   = "pending"
+	StateCalling   = "calling"
+	StateDelivered = "delivered"
+	StateFailed    = "failed"
+	StateNoRoute   = "no_route"
+	StateResolved  = "resolved"
+	StateAcked     = "acked"
+)
+
+// Event is one line of an incident timeline.
+type Event struct {
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
+}
+
+// Incident is a group of alerts of one team that leads to calls.
+type Incident struct {
+	ID        string    `json:"id"`
+	OrgID     int64     `json:"orgId"`
+	Team      string    `json:"team"`
+	Alerts    []Alert   `json:"alerts"`
+	State     string    `json:"state"`
+	Reason    string    `json:"reason,omitempty"`
+	CallSID   string    `json:"callSid,omitempty"`
+	Attempts  int       `json:"attempts"`
+	CreatedAt time.Time `json:"createdAt"`
+	NextAt    time.Time `json:"nextAt"`
+	ClaimedAt time.Time `json:"claimedAt"`
+	Events    []Event   `json:"events"`
+	Version   int64     `json:"version"`
+}
+
+// Active reports whether the engine still has work to do.
+func (i Incident) Active() bool { return i.State == StatePending || i.State == StateCalling }
+
+// ErrConflict means the incident changed since it was read.
+var ErrConflict = errors.New("incident changed concurrently")
+
+// Store persists engine state. Every method is scoped by organization.
+type Store interface {
+	Config(ctx context.Context, org int64) (Config, error)
+	PutConfig(ctx context.Context, org int64, c Config) error
+	// MarkSeen records key and reports whether it was new, or older than expireBefore.
+	MarkSeen(ctx context.Context, key string, now, expireBefore time.Time) (bool, error)
+	Forget(ctx context.Context, key string) error
+	Create(ctx context.Context, in Incident) error
+	// Update saves in if its Version is still current.
+	Update(ctx context.Context, in Incident) error
+	Get(ctx context.Context, org int64, id string) (Incident, error)
+	List(ctx context.Context, org int64, limit int) ([]Incident, error)
+	Active(ctx context.Context, org int64) ([]Incident, error)
+	// Count increments a counter and returns the new value.
+	Count(ctx context.Context, key string) (int, error)
+}
+
+// CallStatus is the provider view of a call.
+type CallStatus struct{ State, AnsweredBy string }
+
+// CallProvider places phone calls.
+type CallProvider interface {
+	Call(ctx context.Context, to, twiml string) (sid string, err error)
+	Status(ctx context.Context, sid string) (CallStatus, error)
+}
+
+// AckChecker reports whether the person pressed 1 for an incident.
+type AckChecker interface {
+	Acked(ctx context.Context, incidentID string) (bool, error)
+}
