@@ -2,6 +2,7 @@
 export const SECRET_FIELDS = [
   ['twilioAuthToken', 'Twilio auth token'],
   ['googleApiKey', 'Google Text-to-Speech API key'],
+  ['googleServiceAccount', 'Google service account (paste the JSON key file)'],
   ['elevenApiKey', 'ElevenLabs API key'],
   ['bucketAccessKey', 'Bucket access key'],
   ['bucketSecretKey', 'Bucket secret key'],

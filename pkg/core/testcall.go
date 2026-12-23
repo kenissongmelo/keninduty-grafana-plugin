@@ -28,12 +28,23 @@ func (e *Engine) TestCall(ctx context.Context, p Person) (string, error) {
 	if n > e.o.DailyLimit {
 		return "", errors.New("daily call limit reached")
 	}
-	twiml, err := e.o.TwiML(lang, text, "", "")
+	// The same voice as a real alert, so that the test proves it works.
+	audio, voice := "", "Twilio voice"
+	if e.o.Speak != nil {
+		voiceCtx, cancel := context.WithTimeout(ctx, voiceTimeout)
+		defer cancel()
+		if url, err := e.o.Speak(voiceCtx, lang, text); err == nil {
+			audio, voice = url, "configured voice"
+		} else {
+			voice = "Twilio voice, the configured one failed: " + err.Error()
+		}
+	}
+	twiml, err := e.o.TwiML(lang, text, audio, "")
 	if err != nil {
 		return "", err
 	}
 	if _, err := e.calls.Call(ctx, p.Phone, twiml); err != nil {
 		return "", err
 	}
-	return "calling " + p.Name, nil
+	return "calling " + p.Name + " (" + voice + ")", nil
 }

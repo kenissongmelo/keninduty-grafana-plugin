@@ -134,20 +134,37 @@ func (a *App) engine(org int64) *core.Engine {
 	return e
 }
 
+type publisher interface {
+	Publish(ctx context.Context, audio []byte) (string, error)
+}
+
 // speaker returns nil when Twilio itself should speak.
 func (a *App) speaker() func(context.Context, string, string) (string, error) {
 	s := a.settings
 	var voice provider.VoiceProvider
 	switch s.VoiceProvider {
 	case "google":
-		voice = &provider.Google{APIKey: s.GoogleAPIKey.Reveal(), Voice: s.GoogleVoice}
+		google := &provider.Google{APIKey: s.GoogleAPIKey.Reveal(), Voice: s.GoogleVoice}
+		if key := s.GoogleServiceAccount.Reveal(); key != "" {
+			account, err := provider.NewServiceAccount([]byte(key))
+			if err != nil {
+				log.DefaultLogger.Warn("Twilio will speak instead", "error", err)
+				return nil
+			}
+			google.Account = account
+		}
+		voice = google
 	case "elevenlabs":
 		voice = &provider.ElevenLabs{APIKey: s.ElevenAPIKey.Reveal(), VoiceID: s.ElevenVoiceID}
 	default:
 		return nil
 	}
-	bucket := &provider.Bucket{Endpoint: s.BucketEndpoint, Region: s.BucketRegion, Name: s.BucketName, Insecure: s.BucketInsecure,
+	var bucket publisher = &provider.Bucket{Endpoint: s.BucketEndpoint, Region: s.BucketRegion, Name: s.BucketName, Insecure: s.BucketInsecure,
 		AccessKey: s.BucketAccessKey.Reveal(), SecretKey: s.BucketSecretKey.Reveal()}
+	// Without an S3 endpoint the service account also hosts the audio.
+	if g, ok := voice.(*provider.Google); ok && g.Account != nil && s.BucketEndpoint == "" {
+		bucket = &provider.CloudStorage{Account: g.Account, Name: s.BucketName}
+	}
 	return func(ctx context.Context, lang, text string) (string, error) {
 		audio, err := voice.Synthesize(ctx, lang, text)
 		if err == nil {

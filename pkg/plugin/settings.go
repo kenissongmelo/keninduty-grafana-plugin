@@ -48,13 +48,14 @@ type Settings struct {
 	RetentionDays    int            `json:"retentionDays"`
 	Sources          []SourceConfig `json:"sources"`
 
-	TwilioAuthToken   Secret `json:"-"`
-	GoogleAPIKey      Secret `json:"-"`
-	ElevenAPIKey      Secret `json:"-"`
-	BucketAccessKey   Secret `json:"-"`
-	BucketSecretKey   Secret `json:"-"`
-	GrafanaHMACSecret Secret `json:"-"`
-	PostgresDSN       Secret `json:"-"`
+	TwilioAuthToken      Secret `json:"-"`
+	GoogleAPIKey         Secret `json:"-"`
+	GoogleServiceAccount Secret `json:"-"`
+	ElevenAPIKey         Secret `json:"-"`
+	BucketAccessKey      Secret `json:"-"`
+	BucketSecretKey      Secret `json:"-"`
+	GrafanaHMACSecret    Secret `json:"-"`
+	PostgresDSN          Secret `json:"-"`
 }
 
 func choose(v, fallback string, options ...string) string {
@@ -81,6 +82,7 @@ func LoadSettings(app backend.AppInstanceSettings) (Settings, error) {
 	get := func(k string) Secret { return Secret(app.DecryptedSecureJSONData[k]) }
 	s.TwilioAuthToken = get("twilioAuthToken")
 	s.GoogleAPIKey = get("googleApiKey")
+	s.GoogleServiceAccount = get("googleServiceAccount")
 	s.ElevenAPIKey = get("elevenApiKey")
 	s.BucketAccessKey = get("bucketAccessKey")
 	s.BucketSecretKey = get("bucketSecretKey")

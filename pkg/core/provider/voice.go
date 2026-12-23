@@ -22,8 +22,9 @@ type VoiceProvider interface {
 	Synthesize(ctx context.Context, lang, text string) ([]byte, error)
 }
 
-// Google is Cloud Text-to-Speech authenticated by API key.
+// Google is Cloud Text-to-Speech authenticated by a service account or an API key.
 type Google struct {
+	Account *ServiceAccount
 	APIKey  string
 	Voice   string // optional, overrides the language default
 	BaseURL string
@@ -39,8 +40,15 @@ func (g *Google) Synthesize(ctx context.Context, lang, text string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
+	header, secret := "X-Goog-Api-Key", g.APIKey
+	if g.Account != nil {
+		header = "Authorization"
+		if secret, err = g.Account.bearer(); err != nil {
+			return nil, err
+		}
+	}
 	out, err := do(ctx, "google tts", http.MethodPost, or(g.BaseURL, "https://texttospeech.googleapis.com")+"/v1/text:synthesize", bytes.NewReader(body), func(r *http.Request) {
-		r.Header.Set("X-Goog-Api-Key", g.APIKey)
+		r.Header.Set(header, secret)
 		r.Header.Set("Content-Type", "application/json")
 	})
 	if err != nil {

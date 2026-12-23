@@ -19,7 +19,7 @@ func TestRuleFor(t *testing.T) {
 		call  bool
 		team  string
 	}{
-		"catch all":               {core.Alert{Name: "x", Team: "infra"}, false, "infra"},
+		"catch all":                {core.Alert{Name: "x", Team: "infra"}, false, "infra"},
 		"severity beats catch all": {core.Alert{Name: "x", Team: "infra", Severity: "critical"}, true, "infra"},
 		"name beats severity":      {core.Alert{Name: "Disk full", Team: "infra", Severity: "critical"}, false, "infra"},
 		"rule sends to a team":     {core.Alert{Name: "API down", Team: "infra"}, true, "backend"},
