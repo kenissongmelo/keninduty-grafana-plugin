@@ -1,4 +1,4 @@
-import { block, hourly } from './hours';
+import { block, hourly, hourSlot } from './hours';
 import { ScheduleDay } from './types';
 
 const segment = (from: string, to: string, name: string) => ({ from, to, chain: [name], source: 'rotation' as const });
@@ -23,5 +23,17 @@ describe('block', () => {
   it('places a segment in the day column', () => {
     expect(block({ from: '00:00', to: '24:00' }, 30)).toEqual({ top: 0, height: 720 });
     expect(block({ from: '18:30', to: '24:00' }, 30)).toEqual({ top: 555, height: 165 });
+  });
+});
+
+describe('the slot of one hour', () => {
+  it('is only the hour that was clicked, not the whole segment', () => {
+    expect(hourSlot({ from: '00:00', to: '24:00' }, 15)).toEqual({ from: '15:00', to: '16:00' });
+    expect(hourSlot({ from: '00:00', to: '24:00' }, 23)).toEqual({ from: '23:00', to: '24:00' });
+  });
+
+  it('stays inside a segment that starts or ends within the hour', () => {
+    expect(hourSlot({ from: '15:30', to: '18:00' }, 15)).toEqual({ from: '15:30', to: '16:00' });
+    expect(hourSlot({ from: '08:00', to: '15:30' }, 15)).toEqual({ from: '15:00', to: '15:30' });
   });
 });

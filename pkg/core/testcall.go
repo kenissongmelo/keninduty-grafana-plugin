@@ -8,6 +8,7 @@ import (
 )
 
 // TestCall places one call to a person, with the same guards as alert calls.
+// It rings in dry run too: it is how the setup is checked before dry run is off.
 func (e *Engine) TestCall(ctx context.Context, p Person) (string, error) {
 	if !e.allowed(p.Phone) {
 		return "", errors.New("phone prefix not allowed")
@@ -18,9 +19,6 @@ func (e *Engine) TestCall(ctx context.Context, p Person) (string, error) {
 	}
 	now := e.o.Now()
 	text := e.o.Render(lang, []Alert{{Team: "KeninDuty", Name: "test", Severity: "info"}})
-	if e.o.DryRun {
-		return fmt.Sprintf("dry run: would call %s (%s)", p.Name, Mask(p.Phone)), nil
-	}
 	n, err := e.store.Count(ctx, fmt.Sprintf("calls|%d|%s", e.o.Org, now.UTC().Format(time.DateOnly)))
 	if err != nil {
 		return "", err

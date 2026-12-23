@@ -15,3 +15,9 @@ export function block({ from, to }: { from: string; to: string }, hourHeight: nu
   const top = (minutes(from) / 60) * hourHeight;
   return { top, height: (minutes(to) / 60) * hourHeight - top };
 }
+
+/** The part of a segment inside hour h: what a click on that hour means. */
+export function hourSlot({ from, to }: { from: string; to: string }, h: number) {
+  const at = (n: number) => `${String(n).padStart(2, '0')}:00`;
+  return { from: from > at(h) ? from : at(h), to: to < at(h + 1) ? to : at(h + 1) };
+}

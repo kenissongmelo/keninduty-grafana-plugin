@@ -18,28 +18,28 @@ Grafana 11.6 or newer and a PostgreSQL database. Tested on 11.6.0, 12.0.0 and 13
 
 ## Getting started
 
-1. **Configure.** Enter the PostgreSQL connection string, your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so nothing is called yet.
-2. **Add people and teams** in *Teams & people*. The team name must equal the `team` label of your alerts.
-3. **Connect alerting.** In *Sources*, select **Create contact point**, then use the `KeninDuty` contact point in a notification policy.
-4. **Test.** Fire a test alert and follow it in *Incidents*. When it looks right, turn dry run off.
+1. **Configure.** Enter the PostgreSQL connection string, your Twilio account SID, auth token and phone number, then select **Save and enable**. Dry run is on, so alerts call nobody yet. **Test call** still rings, to check your setup.
+2. **Add people and teams** in _Teams & people_. The team name must equal the `team` label of your alerts.
+3. **Connect alerting.** In _Sources_, select **Create contact point**, then use the `KeninDuty` contact point in a notification policy.
+4. **Test.** Fire a test alert and follow it in _Incidents_. When it looks right, turn dry run off.
 
 ## How calls behave
 
-| Event | Result |
-|---|---|
-| Firing alert, new | One call per team for the notification |
-| Same alert sent again | Ignored |
-| Resolved | Incident closed, pending calls cancelled |
-| Busy, no answer, voicemail | Next person, until the maximum number of calls |
-| No `team` label or unknown team | Recorded as `no_route`, nobody is called |
+| Event                           | Result                                         |
+| ------------------------------- | ---------------------------------------------- |
+| Firing alert, new               | One call per team for the notification         |
+| Same alert sent again           | Ignored                                        |
+| Resolved                        | Incident closed, pending calls cancelled       |
+| Busy, no answer, voicemail      | Next person, until the maximum number of calls |
+| No `team` label or unknown team | Recorded as `no_route`, nobody is called       |
 
 ## Permissions
 
-| Action | Basic role |
-|---|---|
-| See incidents and on call | Viewer |
-| Acknowledge, edit teams, test call, deliver alerts | Editor |
-| Audit log and configuration | Admin |
+| Action                                             | Basic role |
+| -------------------------------------------------- | ---------- |
+| See incidents and on call                          | Viewer     |
+| Acknowledge, edit teams, test call, deliver alerts | Editor     |
+| Audit log and configuration                        | Admin      |
 
 External senders need a service account token with the Editor role. Grafana Enterprise and Cloud can assign the plugin roles individually.
 

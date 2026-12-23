@@ -192,7 +192,8 @@ func TestExternalSourceAndPayloads(t *testing.T) {
 func TestTestCallAndStatus(t *testing.T) {
 	a := testApp(t, `{}`, map[string]string{"twilioAuthToken": "SECRET-TOKEN"})
 	call(a, editor, 1, "PUT", "/config", teamBody)
-	if w := call(a, editor, 1, "POST", "/test-call", `{"personId":"a"}`); w.Code != 200 || !strings.Contains(w.Body.String(), "dry run") {
+	// A real person would ring Twilio; the call itself is tested in pkg/core.
+	if w := call(a, editor, 1, "POST", "/test-call", `{"personId":"nobody"}`); w.Code != 404 {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	if s := call(a, viewer, 1, "GET", "/status", "").Body.String(); !strings.Contains(s, `"dryRun":true`) || strings.Contains(s, "SECRET") {
