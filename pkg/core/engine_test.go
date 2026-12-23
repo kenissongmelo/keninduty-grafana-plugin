@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -54,7 +55,7 @@ type rig struct {
 }
 
 func newRig(t *testing.T) *rig {
-	s, err := storetest.Open(t, filepath.Join(t.TempDir(), "k.db"))
+	s, err := storetest.Open(os.Getenv("KENINDUTY_TEST_POSTGRES"), filepath.Join(t.TempDir(), "k.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

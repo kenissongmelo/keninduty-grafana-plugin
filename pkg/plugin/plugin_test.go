@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -51,7 +52,7 @@ func testApp(t *testing.T, jsonData string, secrets map[string]string) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := storetest.Open(t, t.TempDir()+"/k.db")
+	db, err := storetest.Open(os.Getenv("KENINDUTY_TEST_POSTGRES"), t.TempDir()+"/k.db")
 	if err != nil {
 		t.Fatal(err)
 	}

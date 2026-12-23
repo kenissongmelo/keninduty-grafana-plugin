@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
-	"os"
-	"testing"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // postgres driver
@@ -15,10 +13,9 @@ import (
 	"github.com/kenissonmelo/keninduty/pkg/core/store"
 )
 
-// Open gives a store on a file, or on PostgreSQL when
-// KENINDUTY_TEST_POSTGRES holds a connection URL: each file gets its schema.
-func Open(t testing.TB, path string) (*store.SQL, error) {
-	dsn := os.Getenv("KENINDUTY_TEST_POSTGRES")
+// Open gives a store on a file, or on PostgreSQL when dsn is a connection URL:
+// each file gets its schema.
+func Open(dsn, path string) (*store.SQL, error) {
 	if dsn == "" {
 		db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 		if err != nil {
