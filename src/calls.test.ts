@@ -1,4 +1,4 @@
-import { describeCall } from './calls';
+import { countCalls, describeCall } from './calls';
 
 describe('what happened to a call', () => {
   const text = (result: string, pressOne = false) => describeCall(result, pressOne).text;
@@ -25,5 +25,16 @@ describe('what happened to a call', () => {
     expect(text('ringing')).toBe('Ringing');
     expect(text('simulated')).toBe('Not placed (dry run)');
     expect(text('twilio: 401')).toBe('twilio: 401');
+  });
+});
+
+describe('how many times it called', () => {
+  it('counts only calls that were really placed', () => {
+    expect(countCalls([])).toBe('No call');
+    expect(countCalls([{ result: 'answered' }])).toBe('Called 1 time');
+    expect(countCalls([{ result: 'call busy' }, { result: 'ringing' }, { result: 'simulated' }])).toBe(
+      'Called 2 times'
+    );
+    expect(countCalls([{ result: 'simulated' }])).toBe('No call');
   });
 });

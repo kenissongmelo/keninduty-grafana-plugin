@@ -21,3 +21,8 @@ export function describeCall(result: string, pressOne: boolean): Look {
   const look = RESULTS[result] ?? { text: result, color: 'red', icon: 'times' };
   return result === 'answered' && pressOne ? { text: 'Answered', color: 'green', icon: 'check' } : look;
 }
+
+export function countCalls(calls: Array<{ result: string }>) {
+  const placed = calls.filter((c) => c.result !== 'simulated').length;
+  return placed ? `Called ${placed} ${placed === 1 ? 'time' : 'times'}` : 'No call';
+}
